@@ -44,11 +44,15 @@ if (-not (Test-Path $Config)) {
 
 # Slash commands and skills ship with the plugin, not this installer, so they are not
 # copied here (that would duplicate the plugin's commands). Install the plugin for
-# /delegate + /orchestrate and the delegate/orchestrate skills:
-Write-Host ""
-Write-Host "For the /delegate + /orchestrate commands and skills, install the plugin:"
-Write-Host "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"
-Write-Host "  claude plugin install delegation-pipeline"
+# /delegate + /orchestrate and the delegate/orchestrate skills. claude-code-stack sets
+# CLAUDE_CODE_STACK and installs the plugin itself right after this script, so the
+# instructions would only tell its users to do what is about to happen.
+if (-not $env:CLAUDE_CODE_STACK) {
+    Write-Host ""
+    Write-Host "For the /delegate + /orchestrate commands and skills, install the plugin:"
+    Write-Host "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"
+    Write-Host "  claude plugin install delegation-pipeline"
+}
 
 # Post-commit hook that reinstalls the plugin when skills/ commands/ .claude-plugin/
 # change, so an edited skill cannot keep serving its old text. The hook itself

@@ -40,11 +40,15 @@ fi
 
 # Slash commands and skills ship with the plugin, not this installer, so they are not
 # copied here (that would duplicate the plugin's commands). Install the plugin for
-# /delegate + /orchestrate and the delegate/orchestrate skills:
-echo
-echo "For the /delegate + /orchestrate commands and skills, install the plugin:"
-echo "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"
-echo "  claude plugin install delegation-pipeline"
+# /delegate + /orchestrate and the delegate/orchestrate skills. claude-code-stack sets
+# CLAUDE_CODE_STACK and installs the plugin itself right after this script, so the
+# instructions would only tell its users to do what is about to happen.
+if [ -z "${CLAUDE_CODE_STACK:-}" ]; then
+  echo
+  echo "For the /delegate + /orchestrate commands and skills, install the plugin:"
+  echo "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"
+  echo "  claude plugin install delegation-pipeline"
+fi
 
 # If this checkout is a git repo, install the post-commit refresh hook. It is a
 # no-op unless this very directory is the plugin's marketplace source, so it is
