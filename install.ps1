@@ -44,10 +44,10 @@ if (-not (Test-Path $Config)) {
 
 # Slash commands and skills ship with the plugin, not this installer, so they are not
 # copied here (that would duplicate the plugin's commands). Install the plugin for
-# /delegate + /orchestrate and the delegate/orchestrate skills. claude-code-stack sets
-# CLAUDE_CODE_STACK and installs the plugin itself right after this script, so the
+# /delegate + /orchestrate and the delegate/orchestrate skills. doko-stack sets
+# DOKO_STACK and installs the plugin itself right after this script, so the
 # instructions would only tell its users to do what is about to happen.
-if (-not $env:CLAUDE_CODE_STACK) {
+if (-not $env:DOKO_STACK) {
     Write-Host ""
     Write-Host "For the /delegate + /orchestrate commands and skills, install the plugin:"
     Write-Host "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"

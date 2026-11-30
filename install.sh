@@ -40,10 +40,10 @@ fi
 
 # Slash commands and skills ship with the plugin, not this installer, so they are not
 # copied here (that would duplicate the plugin's commands). Install the plugin for
-# /delegate + /orchestrate and the delegate/orchestrate skills. claude-code-stack sets
-# CLAUDE_CODE_STACK and installs the plugin itself right after this script, so the
+# /delegate + /orchestrate and the delegate/orchestrate skills. doko-stack sets
+# DOKO_STACK and installs the plugin itself right after this script, so the
 # instructions would only tell its users to do what is about to happen.
-if [ -z "${CLAUDE_CODE_STACK:-}" ]; then
+if [ -z "${DOKO_STACK:-}" ]; then
   echo
   echo "For the /delegate + /orchestrate commands and skills, install the plugin:"
   echo "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"
