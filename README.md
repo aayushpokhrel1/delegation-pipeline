@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/aayushpokhrel1/delegation-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/aayushpokhrel1/delegation-pipeline/actions/workflows/ci.yml)
 [![GitHub stars](https://img.shields.io/github/stars/aayushpokhrel1/delegation-pipeline?style=flat&logo=github)](https://github.com/aayushpokhrel1/delegation-pipeline/stargazers)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-6E56CF.svg)](#install-as-a-claude-code-plugin)
@@ -842,4 +842,4 @@ portable across machines as long as graphify is installed and on `PATH`.
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+This project is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
