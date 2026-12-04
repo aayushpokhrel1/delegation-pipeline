@@ -33,3 +33,4 @@ jobs:
       # Also covers the CLAUDE.md invariants: REVIEW_RATIO vs bench/RESULTS.md and the
       # generated directory-plugin/ being fresh.
       - run: python test_delegate.py
+      - run: python test_advise.py
