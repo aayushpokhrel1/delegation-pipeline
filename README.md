@@ -604,6 +604,10 @@ CLAUDE.md, `building (since 2026-11-20): note`, with the words
 `idea spec building testing shipped parked`. The ladder is configurable under `"advisor"` in
 `delegate.config.json`. It is advise only: it runs no model and sends nothing anywhere.
 
+The plugin install adds a hook that shows the advice once per session, at the first prompt,
+and only when it differs from what the session runs. A CLI-only install runs
+`delegate advise` by hand.
+
 ### Letting Claude pick the model
 
 The tool never auto-selects a model beyond each backend's default, that's the

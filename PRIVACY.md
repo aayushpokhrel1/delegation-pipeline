@@ -37,7 +37,8 @@ in `~/.claude/delegate.config.json`:
 
 `delegate advise` is the one command that reads more than the repository: it reads Claude Code
 transcripts under `~/.claude/projects` and the local ledger, on this machine only, and sends
-nothing anywhere.
+nothing anywhere. The full plugin's `UserPromptSubmit` hook runs the same read once per session,
+at the first prompt, and prints the advice into that session's context; it sends nothing either.
 
 **Once your data reaches one of those providers, that provider's privacy policy governs it,
 not this one.** What they retain, whether they train on it, and for how long are their terms

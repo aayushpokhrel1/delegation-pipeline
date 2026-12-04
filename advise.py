@@ -129,15 +129,42 @@ def _record_tokens(usage: dict):
     return inp, out, cache_write, cache_read, float(weighted)
 
 
-def load_sessions(projects_dir: str, since: datetime.datetime) -> List[Session]:
+def _encode_project_dir(path: str) -> str:
+    """The transcript folder name Claude Code gives a session whose cwd is `path`.
+
+    Every character that is not an ASCII letter or digit becomes "-", so
+    `C:\\Users\\me\\dev\\app` is `C--Users-me-dev-app`. Used only to pick folders to
+    scan; the session's real cwd is still read from each record.
+    """
+    return re.sub(r"[^A-Za-z0-9]", "-", path)
+
+
+def load_sessions(projects_dir: str, since: datetime.datetime,
+                  only_cwd: Optional[str] = None) -> List[Session]:
     """Every assistant session under `projects_dir` that ended at or after `since`.
 
     Reads the transcript JSONL files Claude Code writes, one directory per project.
     A line that does not parse is skipped rather than fatal: a transcript is
     appended to while it is being read, so a truncated last line is normal.
+
+    `only_cwd` narrows the scan to that one project's folders, plus its worktrees,
+    which Claude Code names `<encoded cwd>-<worktree>`. None scans every project.
     """
+    if only_cwd is None:
+        folders = sorted(glob.glob(os.path.join(projects_dir, "*")))
+    else:
+        encoded = _encode_project_dir(only_cwd)
+        try:
+            names = sorted(os.listdir(projects_dir))
+        except OSError:
+            names = []
+        folders = [os.path.join(projects_dir, name) for name in names
+                   if name == encoded or name.startswith(encoded + "-")]
     sessions = []
-    for path in sorted(glob.glob(os.path.join(projects_dir, "*", "*.jsonl"))):
+    paths = []
+    for folder in folders:
+        paths.extend(glob.glob(os.path.join(folder, "*.jsonl")))
+    for path in sorted(paths):
         stem = os.path.splitext(os.path.basename(path))[0]
         starts, ends, cwds, models, efforts = [], [], [], [], []
         totals = [0, 0, 0, 0]
@@ -676,10 +703,19 @@ def _current_label(model: Optional[str], effort: Optional[str]) -> str:
     return "unknown"
 
 
+NO_HISTORY_EVIDENCE = ("not loaded (history too slow for a hook; "
+                       "run delegate advise --report)")
+
+
 def advise_line(repo: str, tasks: List[Optional[str]], model: Optional[str],
-                effort: Optional[str], adv: dict, sessions: List[Session],
+                effort: Optional[str], adv: dict, sessions: Optional[List[Session]],
                 ledger: List[dict]) -> Optional[str]:
-    """The one-line recommendation, or None when the session already runs it."""
+    """The one-line recommendation, or None when the session already runs it.
+
+    `sessions=None` means the history was not loaded, which is what the hook does
+    when the scan is too slow to hold up a prompt: the line then says so instead of
+    claiming there is no evidence.
+    """
     history = phase_history(repo)
     phase = phase_at(history, datetime.date.today())
     rung = pick_rung(adv, phase, tasks)
@@ -703,7 +739,7 @@ def advise_line(repo: str, tasks: List[Optional[str]], model: Optional[str],
     base = os.path.basename(os.path.normpath(repo))
     phase_word = phase.word if phase else None
     matching = []
-    for s in sessions:
+    for s in (sessions or []):
         if os.path.basename(os.path.normpath(s.cwd)) != base:
             continue
         s_phase = phase_at(history, s.start.date())
@@ -713,7 +749,9 @@ def advise_line(repo: str, tasks: List[Optional[str]], model: Optional[str],
         if s.model != target_model or s.effort != target_effort:
             continue
         matching.append(s)
-    if not matching:
+    if sessions is None:
+        evidence = NO_HISTORY_EVIDENCE
+    elif not matching:
         evidence = "none yet at %s" % target_effort
     else:
         reverts = revert_times(repo, min(s.start for s in matching))

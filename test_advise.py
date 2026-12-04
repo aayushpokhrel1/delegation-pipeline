@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import uuid
 
 import delegate
 
@@ -371,6 +372,72 @@ def test_current_setting_falls_back_to_transcript():
     assert advise.current_setting(
         {"model": {"id": "claude-fable-5-2"}, "effort": "low"}, tmp) == (
         "claude-fable-5-2", "low")
+
+
+def test_load_sessions_only_cwd_scans_one_project():
+    tmp = tempfile.mkdtemp()
+    cwd = os.path.join(tmp, "dev", "app")
+    _write_jsonl(os.path.join(tmp, "projects", advise._encode_project_dir(cwd),
+                              "s1.jsonl"),
+                 [_assistant(cwd, "2026-11-30T21:17:26.235Z")])
+    other = os.path.join(tmp, "dev", "other")
+    _write_jsonl(os.path.join(tmp, "projects", advise._encode_project_dir(other),
+                              "s2.jsonl"),
+                 [_assistant(other, "2026-11-30T21:18:26.235Z")])
+    projects = os.path.join(tmp, "projects")
+    assert len(advise.load_sessions(projects, _utc(2026, 1, 1))) == 2
+    sessions = advise.load_sessions(projects, _utc(2026, 1, 1), only_cwd=cwd)
+    assert len(sessions) == 1, sessions
+    assert sessions[0].cwd == cwd, sessions[0].cwd
+
+
+def test_advise_line_without_history():
+    repo = _phase_repo(("building", "2026-11-20"))
+    line = advise.advise_line(repo, ["docs"], "claude-opus-5-5", "medium",
+                              advise.advisor_config({}), None, [])
+    assert line is not None
+    assert ("Evidence: not loaded (history too slow for a hook; "
+            "run delegate advise --report).") in line, line
+
+
+def _hook_env(home):
+    env = dict(os.environ)
+    env["HOME"] = home
+    env["USERPROFILE"] = home
+    env["DELEGATE_LEDGER"] = os.path.join(home, "ledger.jsonl")
+    return env
+
+
+def test_hook_prints_once_per_session():
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo = tempfile.mkdtemp()
+    with open(os.path.join(repo, "CLAUDE.md"), "w", encoding="utf-8") as f:
+        f.write("# X\n\n## Phase\nshipped (since 2026-10-01)\n")
+    fixture = os.path.join(tempfile.mkdtemp(), "t.jsonl")
+    _write_jsonl(fixture, [_assistant(repo, "2026-11-30T21:17:26.235Z",
+                                      model="claude-opus-5-5", effort="high")])
+    payload = {"session_id": uuid.uuid4().hex, "cwd": repo,
+               "prompt": "update the README", "transcript_path": fixture}
+    env = _hook_env(tempfile.mkdtemp())
+    cmd = [sys.executable, os.path.join(here, "scripts", "advise_hook.py")]
+    first = subprocess.run(cmd, input=json.dumps(payload), capture_output=True,
+                           text=True, env=env)
+    assert first.returncode == 0, first.stderr
+    assert "advise: claude-opus-5-5 low" in first.stdout, first.stdout
+    second = subprocess.run(cmd, input=json.dumps(payload), capture_output=True,
+                            text=True, env=env)
+    assert second.returncode == 0, second.stderr
+    assert second.stdout == "", second.stdout
+
+
+def test_hook_survives_bad_input():
+    here = os.path.dirname(os.path.abspath(__file__))
+    proc = subprocess.run(
+        [sys.executable, os.path.join(here, "scripts", "advise_hook.py")],
+        input="not json", capture_output=True, text=True,
+        env=_hook_env(tempfile.mkdtemp()))
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == "", proc.stdout
 
 
 if __name__ == "__main__":
