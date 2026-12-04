@@ -72,6 +72,13 @@ re-run. Before routing to Tier B, weigh that against doing the task inline; if t
 review would cost as much as or more than the edit itself, do it inline. The pipeline only
 saves tokens when the work is bulkier than its description, so one-liners stay in-session.
 
+## Before the first task: your own setting
+
+Once per plan run, run `delegate advise --task "<task 1 title>" --task "<task 2 title>" ...`
+(one `--task` per plan task). If it prints a line, show it to the user verbatim before starting.
+It recommends the orchestrator's own model and effort for this phase and these tasks. It is
+advice only: never change the model or effort yourself.
+
 ## The loop (per task)
 
 1. **Brief.** Tight and self-contained: exact files, the change, a pattern to mirror, exact

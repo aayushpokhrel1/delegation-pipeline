@@ -69,6 +69,13 @@ against just doing it inline. If the brief plus review would cost as much as or 
 inline edit, do it inline. The pipeline only saves tokens when the work is bulkier than its
 description, which is why one-liners and edits smaller than their own spec stay in-session.
 
+## Before the first task: your own setting
+
+Once per plan run, run `delegate advise --task "<task 1 title>" --task "<task 2 title>" ...`
+(one `--task` per plan task). If it prints a line, show it to the user verbatim before starting.
+It recommends the orchestrator's own model and effort for this phase and these tasks. It is
+advice only: never change the model or effort yourself.
+
 ## The loop, per task
 
 1. **Brief.** Write a tight, self-contained brief: exact files, the precise change, a pattern
