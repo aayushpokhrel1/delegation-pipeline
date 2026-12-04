@@ -61,6 +61,10 @@ description able to cause an outbound request, do not delegate untrusted task te
 | `nvidia` | `integrate.api.nvidia.com` | NVIDIA |
 | `openrouter` | `openrouter.ai` | OpenRouter, which forwards to the model's provider |
 
+`delegate advise` is the one command that reads more than the repo: it reads Claude Code
+transcripts under `~/.claude/projects` and the local ledger, on this machine only, and sends
+nothing anywhere.
+
 **Credentials.** API keys are read from the environment variables named in your config
 (`DEEPSEEK_API_KEY` and friends), or from `api_key` in `~/.claude/delegate.config.json` if you
 put one there. Each key is sent only to the provider it belongs to, as that provider's
@@ -587,6 +591,18 @@ reports a single repo instead of the real count. Every token figure matches to t
 from the ledger. It never includes repository names, only a count of how many repos are
 involved, so the block is safe to publish. A weekly scheduled task can keep it current:
 `scripts/install-stats-task.ps1` registers it on Windows.
+
+### Advise: which orchestrator setting a task needs
+
+`delegate advise --task "update the README"` prints one line: the model and effort this
+project's phase and that task call for, what the session runs now, and the evidence behind it
+(how many past sessions ran that setting, their median weighted tokens, their rework rate).
+`delegate advise --report` prints a table per project and phase: sessions, the model and
+effort each used, input, output, cache write and cache read kept as separate columns plus one
+weighted estimate, and the rework rate. Phases come from a `## Phase` line in the project's
+CLAUDE.md, `building (since 2026-11-20): note`, with the words
+`idea spec building testing shipped parked`. The ladder is configurable under `"advisor"` in
+`delegate.config.json`. It is advise only: it runs no model and sends nothing anywhere.
 
 ### Letting Claude pick the model
 

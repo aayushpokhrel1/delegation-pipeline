@@ -35,6 +35,10 @@ in `~/.claude/delegate.config.json`:
 | `nvidia` | `integrate.api.nvidia.com` | NVIDIA |
 | `openrouter` | `openrouter.ai` | OpenRouter, which forwards to the model's provider |
 
+`delegate advise` is the one command that reads more than the repository: it reads Claude Code
+transcripts under `~/.claude/projects` and the local ledger, on this machine only, and sends
+nothing anywhere.
+
 **Once your data reaches one of those providers, that provider's privacy policy governs it,
 not this one.** What they retain, whether they train on it, and for how long are their terms
 to state and yours to check. This project has no control over and no visibility into any of it.

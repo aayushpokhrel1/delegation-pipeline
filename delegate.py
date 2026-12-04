@@ -1471,6 +1471,13 @@ def git_commit(message, paths):
 # --------------------------------------------------------------------------- #
 
 def main():
+    # `delegate advise ...` is a separate command with its own flags. The cost of
+    # dispatching on the first word: a one-word task literally named "advise" can
+    # no longer be delegated.
+    if sys.argv[1:2] == ["advise"]:
+        import advise
+        sys.exit(advise.main(sys.argv[2:]))
+
     parser = argparse.ArgumentParser(
         prog="delegate",
         description="Run a headless cheap-model worker over the current repo.",

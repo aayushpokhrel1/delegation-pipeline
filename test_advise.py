@@ -4,6 +4,7 @@ import datetime
 import json
 import os
 import subprocess
+import sys
 import tempfile
 
 import delegate
@@ -209,6 +210,167 @@ def test_rework_count():
     ]
     reverts = [_utc(2026, 11, 30, 10, 30), _utc(2026, 11, 30, 12, 0)]
     assert advise.rework_count(s, rows, reverts) == 3
+
+
+def test_rework_count_does_not_double_count():
+    # The second failure sits inside the first one's 30-minute window. It is already
+    # counted as a failure, so the window must not count it a second time.
+    tmp = tempfile.mkdtemp()
+    s = _session(os.path.join(tmp, "app"), _utc(2026, 11, 30, 10, 0),
+                 _utc(2026, 11, 30, 11, 0))
+    rows = [
+        {"repo": "app", "ts": "2026-11-30T10:05:00Z", "verify": "failed"},
+        {"repo": "app", "ts": "2026-11-30T10:15:00Z", "verify": "failed"},
+    ]
+    assert advise.rework_count(s, rows, []) == 2
+
+
+def test_load_sessions_survives_bad_token_value():
+    # One malformed usage field used to raise out of load_sessions and lose the
+    # whole scan. It must cost that field only.
+    tmp = tempfile.mkdtemp()
+    _write_jsonl(os.path.join(tmp, "proj", "s1.jsonl"), [
+        _assistant(tmp, "2026-11-30T21:17:26.235Z",
+                   usage={"input_tokens": "abc", "output_tokens": [1]}),
+    ])
+    sessions = advise.load_sessions(tmp, _utc(2026, 1, 1))
+    assert len(sessions) == 1, sessions
+    assert sessions[0].input == 0, sessions[0].input
+    assert sessions[0].output == 0, sessions[0].output
+
+
+def _phase_repo(*phases):
+    """A temp git repo whose CLAUDE.md history declares each (word, since) in turn."""
+    repo = tempfile.mkdtemp()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    path = os.path.join(repo, "CLAUDE.md")
+    for word, since in phases:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("# X\n\n## Phase\n%s (since %s)\n" % (word, since))
+        subprocess.run(["git", "add", "CLAUDE.md"], cwd=repo, check=True,
+                       capture_output=True)
+        _git_commit(repo, word)
+    return repo
+
+
+def _session_at(cwd, start, model="claude-opus-5-5", effort="medium"):
+    return advise.Session("s", cwd, start, start + datetime.timedelta(hours=1),
+                          model, effort, 10, 20, 30, 40, 100.0)
+
+
+def test_report_rows_groups_by_project_and_phase():
+    repo = _phase_repo(("spec", "2026-11-01"), ("building", "2026-11-20"))
+    sessions = [
+        _session_at(repo, _utc(2026, 11, 5, 10, 0)),
+        _session_at(repo, _utc(2026, 11, 6, 10, 0)),
+        _session_at(repo, _utc(2026, 11, 21, 10, 0)),
+        _session_at(repo, _utc(2026, 11, 22, 10, 0)),
+    ]
+    ledger = [{"repo": os.path.basename(repo), "repo_path": repo,
+               "ts": "2026-11-21T10:30:00Z", "verify": "failed"}]
+    rows = advise.report_rows(sessions, ledger)
+    assert [r["phase"] for r in rows] == ["spec", "building"], rows
+    assert all(r["sessions"] == 2 for r in rows), rows
+    by_phase = {r["phase"]: r for r in rows}
+    assert by_phase["building"]["rework_rate"] == 0.5, by_phase["building"]
+    assert by_phase["spec"]["rework_rate"] == 0.0, by_phase["spec"]
+    assert by_phase["spec"]["project"] == os.path.basename(repo)
+
+
+def test_format_report_empty():
+    assert advise.format_report([], 60) == "no sessions in the last 60 days"
+
+
+def test_delegate_dispatches_advise():
+    here = os.path.dirname(os.path.abspath(__file__))
+    home = tempfile.mkdtemp()
+    projects = tempfile.mkdtemp()
+    ledger = os.path.join(tempfile.mkdtemp(), "ledger.jsonl")
+    with open(ledger, "w", encoding="utf-8") as f:
+        f.write("")
+    env = dict(os.environ)
+    env["HOME"] = home
+    env["USERPROFILE"] = home
+    proc = subprocess.run(
+        [sys.executable, "delegate.py", "advise", "--report",
+         "--projects-dir", projects, "--ledger", ledger],
+        cwd=here, env=env, capture_output=True, encoding="utf-8", errors="replace")
+    assert proc.returncode == 0, proc.stderr
+    assert "no sessions in the last 60 days" in proc.stdout, proc.stdout
+
+
+def test_advise_silent_when_matching():
+    repo = _phase_repo(("building", "2026-11-20"))
+    assert advise.advise_line(repo, [], "claude-opus-5-5", "medium",
+                              advise.advisor_config({}), [], []) is None
+
+
+def test_advise_docs_task_recommends_low():
+    repo = _phase_repo(("building", "2026-11-20"))
+    line = advise.advise_line(repo, ["docs"], "claude-opus-5-5", "medium",
+                              advise.advisor_config({}), [], [])
+    assert line is not None
+    assert "low (now claude-opus-5-5 medium)" in line, line
+    assert "building since 2026-11-20" in line, line
+    assert "task docs" in line, line
+    assert "none yet at low" in line, line
+
+
+def test_advise_no_phase_never_fails():
+    repo = tempfile.mkdtemp()
+    line = advise.advise_line(repo, [], None, "low", advise.advisor_config({}), [], [])
+    assert line is not None
+    assert "no phase declared" in line, line
+    assert "medium" in line, line
+
+
+def test_advise_never_down_for_design():
+    repo = _phase_repo(("shipped", "2026-10-01"))
+    line = advise.advise_line(repo, ["design"], "claude-opus-5-5", "low",
+                              advise.advisor_config({}), [], [])
+    assert line is not None
+    assert "claude-opus-5-5 medium" in line, line
+
+
+def _dated_commit(repo, name, date):
+    with open(os.path.join(repo, name), "w", encoding="utf-8") as f:
+        f.write(name + "\n")
+    subprocess.run(["git", "add", name], cwd=repo, check=True, capture_output=True)
+    env = dict(os.environ)
+    env["GIT_AUTHOR_DATE"] = date
+    env["GIT_COMMITTER_DATE"] = date
+    subprocess.run(["git", "-c", "user.email=t@e.com", "-c", "user.name=T",
+                    "-c", "commit.gpgsign=false", "commit", "-m", name],
+                   cwd=repo, check=True, capture_output=True, env=env)
+
+
+def test_stale_clause_shipped():
+    repo = tempfile.mkdtemp()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    with open(os.path.join(repo, "CLAUDE.md"), "w", encoding="utf-8") as f:
+        f.write("# X\n\n## Phase\nshipped (since 2026-10-01)\n")
+    subprocess.run(["git", "add", "CLAUDE.md"], cwd=repo, check=True,
+                   capture_output=True)
+    # Dated before the since date, so the CLAUDE.md commit itself is not counted.
+    _dated_commit(repo, "CLAUDE.md", "2026-09-30T00:00:00")
+    phase = advise.Phase("shipped", datetime.date(2026, 10, 1), "")
+    for i in range(9):
+        _dated_commit(repo, "f%d.txt" % i, "2026-10-02T00:00:00")
+    assert advise.stale_clause(repo, phase) == ""
+    _dated_commit(repo, "f9.txt", "2026-10-02T00:00:00")
+    assert advise.stale_clause(repo, phase).startswith("Phase may be stale")
+
+
+def test_current_setting_falls_back_to_transcript():
+    tmp = tempfile.mkdtemp()
+    path = os.path.join(tmp, "t.jsonl")
+    _write_jsonl(path, [_assistant(tmp, "2026-11-30T21:17:26.235Z",
+                                   model="claude-opus-5-5", effort="high")])
+    assert advise.current_setting({"transcript_path": path}, tmp) == (
+        "claude-opus-5-5", "high")
+    assert advise.current_setting(
+        {"model": {"id": "claude-fable-5-2"}, "effort": "low"}, tmp) == (
+        "claude-fable-5-2", "low")
 
 
 if __name__ == "__main__":

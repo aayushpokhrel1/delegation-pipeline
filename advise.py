@@ -8,9 +8,10 @@ import glob
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 PHASES = ("idea", "spec", "building", "testing", "shipped", "parked")
 
@@ -97,19 +98,31 @@ def _most_common(values):
     return seen.most_common(1)[0][0]
 
 
+def _as_int(v) -> int:
+    """A token count from a transcript value, or 0 when it is not a number.
+
+    A malformed field must cost that one field, not the whole scan: one bad value
+    used to raise out of load_sessions and lose every session in the directory.
+    """
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _record_tokens(usage: dict):
     """(input, output, cache_write, cache_read, weighted) for one usage dict."""
-    inp = int(usage.get("input_tokens") or 0)
-    out = int(usage.get("output_tokens") or 0)
-    cache_read = int(usage.get("cache_read_input_tokens") or 0)
-    cache_write = int(usage.get("cache_creation_input_tokens") or 0)
+    inp = _as_int(usage.get("input_tokens"))
+    out = _as_int(usage.get("output_tokens"))
+    cache_read = _as_int(usage.get("cache_read_input_tokens"))
+    cache_write = _as_int(usage.get("cache_creation_input_tokens"))
     weighted = (inp * WEIGHTS["input"] + out * WEIGHTS["output"]
                 + cache_read * WEIGHTS["cache_read"])
     creation = usage.get("cache_creation")
     if isinstance(creation, dict):
-        weighted += (int(creation.get("ephemeral_5m_input_tokens") or 0)
+        weighted += (_as_int(creation.get("ephemeral_5m_input_tokens"))
                      * WEIGHTS["cache_write_5m"])
-        weighted += (int(creation.get("ephemeral_1h_input_tokens") or 0)
+        weighted += (_as_int(creation.get("ephemeral_1h_input_tokens"))
                      * WEIGHTS["cache_write_1h"])
     else:
         weighted += cache_write * WEIGHTS["cache_write_5m"]
@@ -289,6 +302,10 @@ def rework_count(s: Session, rows: List[dict],
         ts = _parse_ts(row.get("ts"))
         if ts is None:
             continue
+        # A failed row is already counted above; counting it again for sitting in
+        # an earlier failure's window would double it.
+        if row.get("verify") == "failed":
+            continue
         if any(t < ts <= t + window for t in failed_times):
             count += 1
     for t in reverts:
@@ -394,3 +411,378 @@ def pick_rung(adv: dict, phase: Optional[Phase], tasks: List[Optional[str]]) -> 
             r = max(r, base)
         best = max(best, r)
     return best
+
+
+# --------------------------------------------------------------------------- #
+# Report: what the sessions actually did, per project and phase
+# --------------------------------------------------------------------------- #
+
+PROJECTS_DIR = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+HISTORY_DAYS = 60
+
+
+def _short_model(model) -> str:
+    """`claude-opus-5-5` -> `opus-5-5`, so a settings column stays narrow."""
+    if not model:
+        return "?"
+    text = str(model)
+    if text.startswith("claude-"):
+        text = text[len("claude-"):]
+    return text or "?"
+
+
+def _compact(n) -> str:
+    """A token count in compact form: 950, 12.3k, 4.1M."""
+    try:
+        value = float(n or 0)
+    except (TypeError, ValueError):
+        value = 0.0
+    sign = "-" if value < 0 else ""
+    value = abs(value)
+    if value >= 1e6:
+        return "%s%.1fM" % (sign, value / 1e6)
+    if value >= 1e3:
+        return "%s%.1fk" % (sign, value / 1e3)
+    return "%s%d" % (sign, int(round(value)))
+
+
+def _median_int(values) -> int:
+    return int(round(statistics.median(values))) if values else 0
+
+
+def _settings_label(sessions: List[Session]) -> str:
+    """`opus-5-5/medium x12, opus-5-5/low x3`, most common first."""
+    counts = collections.Counter(
+        "%s/%s" % (_short_model(s.model), s.effort or "?") for s in sessions)
+    return ", ".join("%s x%d" % (label, n) for label, n in counts.most_common())
+
+
+def _phase_rank(word: str) -> int:
+    if word in PHASES:
+        return PHASES.index(word)
+    return len(PHASES)
+
+
+def report_rows(sessions: List[Session], ledger: List[dict]) -> List[dict]:
+    """One row per (project, phase) over `sessions`, sorted for printing."""
+    histories = {}
+    reverts_by_cwd = {}
+    groups = collections.OrderedDict()
+    for s in sessions:
+        cwd = s.cwd
+        if cwd not in histories:
+            histories[cwd] = phase_history(cwd)
+        phase = phase_at(histories[cwd], s.start.date())
+        word = phase.word if phase else "none"
+        project = os.path.basename(os.path.normpath(cwd))
+        groups.setdefault((project, word), []).append(s)
+
+    rows = []
+    for (project, word), group in groups.items():
+        cwd = group[0].cwd
+        if cwd not in reverts_by_cwd:
+            reverts_by_cwd[cwd] = revert_times(cwd, min(s.start for s in group))
+        reverts = reverts_by_cwd[cwd]
+        reworked = sum(1 for s in group if rework_count(s, ledger, reverts) > 0)
+        rows.append({
+            "project": project,
+            "phase": word,
+            "sessions": len(group),
+            "settings": _settings_label(group),
+            "median_input": _median_int([s.input for s in group]),
+            "median_output": _median_int([s.output for s in group]),
+            "median_cache_write": _median_int([s.cache_write for s in group]),
+            "median_cache_read": _median_int([s.cache_read for s in group]),
+            "median_weighted": _median_int([s.weighted for s in group]),
+            "rework_rate": float(reworked) / len(group),
+        })
+    rows.sort(key=lambda r: (r["project"], _phase_rank(r["phase"])))
+    return rows
+
+
+REPORT_FOOTER = ("weighted = input + 5x output + 1.25x/2x cache write (5m/1h) "
+                 "+ 0.1x cache read: an API-price proxy for limit usage, not a bill.")
+
+
+def format_report(rows: List[dict], days: int) -> str:
+    """A fixed-width table of report_rows(), or a one-line "nothing to show"."""
+    if not rows:
+        return "no sessions in the last %d days" % days
+    header = ("project", "phase", "sessions", "settings", "input", "output",
+              "cache write", "cache read", "weighted", "rework")
+    body = []
+    for r in rows:
+        body.append((
+            str(r["project"]), str(r["phase"]), str(r["sessions"]),
+            str(r["settings"]), _compact(r["median_input"]),
+            _compact(r["median_output"]), _compact(r["median_cache_write"]),
+            _compact(r["median_cache_read"]), _compact(r["median_weighted"]),
+            "%d%%" % int(round(r["rework_rate"] * 100)),
+        ))
+    widths = [max(len(header[i]), max(len(row[i]) for row in body))
+              for i in range(len(header))]
+
+    def _line(cells):
+        return "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(cells)).rstrip()
+
+    lines = [_line(header), _line(tuple("-" * w for w in widths))]
+    lines.extend(_line(row) for row in body)
+    lines.append("")
+    lines.append(REPORT_FOOTER)
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# The advice line
+# --------------------------------------------------------------------------- #
+
+STALE_COMMITS = 10
+
+
+def _last_assistant_setting(path: str) -> Tuple[Optional[str], Optional[str]]:
+    """(model, effort) from the last assistant record in a transcript, or (None, None)."""
+    model = None
+    effort = None
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(rec, dict) or rec.get("type") != "assistant":
+                    continue
+                message = rec.get("message")
+                if not isinstance(message, dict):
+                    continue
+                found = message.get("model")
+                if not found or found == "<synthetic>":
+                    continue
+                model = found
+                effort = rec.get("effort")
+    except OSError:
+        return None, None
+    return model, effort
+
+
+def _settings_effort() -> Optional[str]:
+    """`effortLevel` from ~/.claude/settings.json, or None."""
+    path = os.path.join(os.path.expanduser("~"), ".claude", "settings.json")
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    level = data.get("effortLevel")
+    return level if isinstance(level, str) else None
+
+
+def current_setting(payload: dict,
+                    projects_dir: str) -> Tuple[Optional[str], Optional[str]]:
+    """(model, effort) the current session is running, best effort, never raising.
+
+    Which fields a real hook payload carries is checked in the hook task; until
+    then every shape below is accepted, in this order: the payload itself, the
+    last assistant record in its transcript, the newest other transcript in that
+    folder, then `effortLevel` from ~/.claude/settings.json.
+    """
+    payload = payload if isinstance(payload, dict) else {}
+    model = payload.get("model")
+    if isinstance(model, dict):
+        model = model.get("id")
+    if not isinstance(model, str) or not model:
+        model = None
+    effort = payload.get("effort")
+    if isinstance(effort, dict):
+        effort = effort.get("level")
+    if not isinstance(effort, str) or not effort:
+        effort = None
+    if model and effort:
+        return model, effort
+
+    transcript = payload.get("transcript_path")
+    if isinstance(transcript, str) and transcript:
+        found_model, found_effort = _last_assistant_setting(transcript)
+        model = model or found_model
+        effort = effort or found_effort
+        if model and effort:
+            return model, effort
+        folder = os.path.dirname(os.path.abspath(transcript))
+        newest = None
+        newest_mtime = None
+        try:
+            names = glob.glob(os.path.join(folder, "*.jsonl"))
+        except OSError:
+            names = []
+        for path in names:
+            if os.path.abspath(path) == os.path.abspath(transcript):
+                continue
+            try:
+                mtime = os.path.getmtime(path)
+            except OSError:
+                continue
+            if newest_mtime is None or mtime > newest_mtime:
+                newest, newest_mtime = path, mtime
+        if newest:
+            found_model, found_effort = _last_assistant_setting(newest)
+            model = model or found_model
+            effort = effort or found_effort
+    if model and effort:
+        return model, effort
+    return model, effort or _settings_effort()
+
+
+def stale_clause(repo: str, phase: Phase) -> str:
+    """A warning when the declared phase looks out of date, or ""."""
+    if phase is None:
+        return ""
+    if phase.word in ("shipped", "parked"):
+        out = _git(repo, "rev-list", "--count",
+                   "--since=" + phase.since.isoformat(), "HEAD")
+        if out is None:
+            return ""
+        try:
+            n = int(out.strip() or 0)
+        except ValueError:
+            return ""
+        if n >= STALE_COMMITS:
+            return "Phase may be stale: %d commits since %s." % (n, phase.word)
+        return ""
+    if phase.word in ("idea", "spec"):
+        out = _git(repo, "log", "--since=" + phase.since.isoformat(),
+                   "--format=%x00", "--name-only")
+        if out is None:
+            return ""
+        n = 0
+        for chunk in out.split("\x00"):
+            paths = [p.strip() for p in chunk.splitlines() if p.strip()]
+            if any(not p.endswith(".md") and not p.startswith("docs/") for p in paths):
+                n += 1
+        if n >= STALE_COMMITS:
+            return "Phase may be stale: %d code commits since %s." % (n, phase.word)
+    return ""
+
+
+def _current_label(model: Optional[str], effort: Optional[str]) -> str:
+    if model and effort:
+        return "%s %s" % (model, effort)
+    if model or effort:
+        return "%s %s" % (model or "unknown", effort or "unknown")
+    return "unknown"
+
+
+def advise_line(repo: str, tasks: List[Optional[str]], model: Optional[str],
+                effort: Optional[str], adv: dict, sessions: List[Session],
+                ledger: List[dict]) -> Optional[str]:
+    """The one-line recommendation, or None when the session already runs it."""
+    history = phase_history(repo)
+    phase = phase_at(history, datetime.date.today())
+    rung = pick_rung(adv, phase, tasks)
+    target = adv["ladder"][rung]
+    target_model = target["model"]
+    target_effort = target["effort"]
+
+    if model is None and effort is not None:
+        if effort == target_effort:
+            return None
+    elif model == target_model and effort == target_effort:
+        return None
+
+    if phase is not None:
+        phase_part = "%s since %s" % (phase.word, phase.since.isoformat())
+    else:
+        phase_part = "no phase declared"
+    wanted = sorted(set(t for t in tasks if t))
+    task_part = (", task " + ", ".join(wanted)) if wanted else ""
+
+    base = os.path.basename(os.path.normpath(repo))
+    phase_word = phase.word if phase else None
+    matching = []
+    for s in sessions:
+        if os.path.basename(os.path.normpath(s.cwd)) != base:
+            continue
+        s_phase = phase_at(history, s.start.date())
+        s_word = s_phase.word if s_phase else None
+        if s_word != phase_word:
+            continue
+        if s.model != target_model or s.effort != target_effort:
+            continue
+        matching.append(s)
+    if not matching:
+        evidence = "none yet at %s" % target_effort
+    else:
+        reverts = revert_times(repo, min(s.start for s in matching))
+        reworked = sum(1 for s in matching if rework_count(s, ledger, reverts) > 0)
+        pct = int(round(100.0 * reworked / len(matching)))
+        evidence = "%d %s sessions at %s, median %s weighted, rework %d%%" % (
+            len(matching), phase_word or "unphased", target_effort,
+            _compact(statistics.median([s.weighted for s in matching])), pct)
+
+    stale = ""
+    if phase is not None:
+        clause = stale_clause(repo, phase)
+        if clause:
+            stale = " " + clause
+
+    return "advise: %s %s (now %s). %s%s. Evidence: %s.%s" % (
+        target_model, target_effort, _current_label(model, effort),
+        phase_part, task_part, evidence, stale)
+
+
+# --------------------------------------------------------------------------- #
+# CLI
+# --------------------------------------------------------------------------- #
+
+def main(argv: List[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="delegate advise",
+        description="Recommend an orchestrator model and effort for this project, "
+                    "or report what past sessions spent. Advise only: it runs no "
+                    "model and sends nothing anywhere.")
+    parser.add_argument("--report", action="store_true",
+                        help="Print per project and phase what past sessions spent")
+    parser.add_argument("--days", type=int, default=HISTORY_DAYS,
+                        help="How far back to read (default: %d)" % HISTORY_DAYS)
+    parser.add_argument("--projects-dir", default=PROJECTS_DIR,
+                        help="Claude Code transcript directory (default: %s)" % PROJECTS_DIR)
+    parser.add_argument("--ledger", default=None, metavar="PATH",
+                        help="Read the usage ledger from PATH instead of the default")
+    parser.add_argument("--dir", default=None, help="Repo root (default: cwd)")
+    parser.add_argument("--task", action="append", default=None, metavar="TEXT",
+                        help="A task about to be run. Repeatable.")
+    parser.add_argument("--model", default=None, help="The model the session runs now")
+    parser.add_argument("--effort", default=None, help="The effort the session runs now")
+    args = parser.parse_args(argv)
+
+    import delegate
+
+    if args.ledger:
+        delegate.LEDGER_PATH = args.ledger
+    ledger = delegate.read_ledger()
+    adv = advisor_config(delegate.load_config())
+
+    since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(
+        days=args.days)
+    sessions = load_sessions(args.projects_dir, since)
+
+    if args.report:
+        print(format_report(report_rows(sessions, ledger), args.days))
+        return 0
+
+    repo = os.path.realpath(args.dir or os.getcwd())
+    tasks = [classify(t) for t in (args.task or [])]
+    line = advise_line(repo, tasks, args.model, args.effort, adv, sessions, ledger)
+    if line is not None:
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
