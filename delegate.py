@@ -224,7 +224,8 @@ BENCH_TASK_COUNT = 9
 SNAPSHOT_PATH = os.path.join("bench", "ledger-snapshot.jsonl")
 # Dropped before publication. "error" holds a raw provider payload, which has
 # carried gateway URLs and account hints, so it never goes in a committed file.
-SNAPSHOT_DROP_FIELDS = ("repo", "error")
+# `repo_path` is a full machine path, so it never goes in a committed file either.
+SNAPSHOT_DROP_FIELDS = ("repo", "repo_path", "error")
 # Rough blended USD per 1M tokens actually paid on each worker tier.
 # Backends not listed here are free tiers ($0).
 WORKER_PRICE_PER_MTOK = {"deepseek": 0.28, "kimi": 2.0}
@@ -395,6 +396,7 @@ def _attempt_entry(name, backend_cfg, err, started, escalated_to=None,
         "backend": name,
         "model": backend_cfg.get("model"),
         "repo": os.path.basename(ROOT) or ROOT,
+        "repo_path": ROOT,
         "prompt": (err.usage or {}).get("prompt_tokens", 0),
         "completion": (err.usage or {}).get("completion_tokens", 0),
         "total": (err.usage or {}).get("total_tokens", 0),
@@ -1640,6 +1642,7 @@ def main():
         "ok": True,
         "escalated_from": escalated_from,
         "repo": os.path.basename(ROOT) or ROOT,
+        "repo_path": ROOT,
         "prompt": usage["prompt_tokens"],
         "completion": usage["completion_tokens"],
         "total": usage["total_tokens"],
