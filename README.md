@@ -101,21 +101,21 @@ on your instructions.
 
 ### Measured impact
 
-_Generated 2026-12-04 from 248 delegated runs across 21 repos._
+_Generated 2026-12-07 from 250 delegated runs across 21 repos._
 
 | Metric | Value |
 | --- | --- |
-| Runs delegated | 248 |
-| Tokens offloaded to workers | 149,839,871 (measured) |
-| Worker API calls | 4,350 |
-| Paid on the worker tier | $41.04 |
-| Claude tokens avoided | ~128,262,930 (estimated) |
-| Opus-equivalent value | ~$1923.94 |
+| Runs delegated | 250 |
+| Tokens offloaded to workers | 154,173,381 (measured) |
+| Worker API calls | 4,420 |
+| Paid on the worker tier | $42.25 |
+| Claude tokens avoided | ~131,972,414 (estimated) |
+| Opus-equivalent value | ~$1979.59 |
 
 By backend:
 
 ```
-deepseek    ████████████████████   98%   146,554,969 tokens
+deepseek    ████████████████████   98%   150,888,479 tokens
 free        ░░░░░░░░░░░░░░░░░░░░    2%   3,279,229 tokens
 openrouter  ░░░░░░░░░░░░░░░░░░░░    0%   5,673 tokens
 ```
@@ -126,7 +126,7 @@ By month:
 2026-09  ██████░░░░░░░░░░░░░░   20,873,682 tokens
 2026-10  ████████████████████   64,402,445 tokens
 2026-11  ███████░░░░░░░░░░░░░   21,505,322 tokens
-2026-12  █████████████░░░░░░░   43,058,422 tokens
+2026-12  ███████████████░░░░░   47,391,932 tokens
 ```
 
 Offloaded tokens and worker calls are measured from each backend's own usage
