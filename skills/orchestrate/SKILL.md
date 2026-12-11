@@ -13,11 +13,14 @@ itself.
 
 - **Orchestrator** = Claude Opus in this session. The only component that spends Claude
   tokens. Holds the plan, writes each brief, routes each task, adjudicates reviews.
-- **Tier B** = the delegation pipeline (`~/.claude/bin/delegate`, `free` / `deepseek` /
-  `nvidia` / `openrouter`). Zero Claude tokens. **Default tier for both implementation and
-  review.** `free` (OmniRoute) is the only local tier and has no spend cap, though it is
-  not unlimited: its pool drains under load. `nvidia` / `deepseek` / `openrouter` are
-  remote (credits, or free-with-daily-limits).
+- **Tier B** = the delegation pipeline (`~/.claude/bin/delegate`, `deepseek` by default, plus
+  `free` / `nvidia` / `openrouter`). Zero Claude tokens. **Default tier for both
+  implementation and review.** `deepseek` is the default backend: cheap, fast and reliable.
+  `free` (OmniRoute) is the only local tier and has no spend cap, though it is not unlimited:
+  its pool drains under load. It is opt-in, because on real work it passed verify 0 times in
+  14 runs since 2026-12-01 while `deepseek` passed 23 of 27, and its escalation to `deepseek`
+  only fires on a transport error, so a `free` run that answers with broken code is never
+  escalated. `nvidia` / `openrouter` are remote (credits, or free-with-daily-limits).
 - **Tier A** = Claude subagents (Agent tool: `haiku` / `sonnet` / `opus`). Costs Claude
   tokens. Escape hatch only.
 
@@ -36,15 +39,17 @@ Any single axis landing in the escalate column sends that task to Tier A; otherw
 ### Tier B backend: let it default
 
 Once a task is Tier B, **do not pick a backend**: run `delegate "<task>"` and let the CLI
-default to `free` and escalate to `deepseek` itself. Measured on `bench/tasks.json`
-(2026-10-01), reviewing a `free` diff costs the same as reviewing a paid one, so `free` is
-the less reliable tier, not the weaker one, and hand-routing by difficulty is what left it
-unused. Name a backend only for the specific jobs below:
+default to `deepseek`, the tier that passes verify on real work. Naming no backend is still
+the right habit, it now means `deepseek` rather than `free`. Name a backend only for the
+specific jobs below:
 
-- **`free` (OmniRoute, $0 local, no spend cap but not unlimited):** the default, applied for
-  you. Slow, and the pool drains under sustained load (`403 insufficient_quota` / `429`),
-  which the spare model ids and the automatic escalation cover. Name it explicitly
-  only to force $0 and fail rather than fall back.
+- **`free` (OmniRoute, $0 local, no spend cap but not unlimited):** opt-in, for mechanical
+  work you will verify: `delegate free "<task>"`. Slow, and the pool drains under sustained
+  load (`403 insufficient_quota` / `429`), which the spare model ids and the automatic
+  escalation to `deepseek` cover. It is no longer the default because on real work it passed
+  verify 0 times in 14 runs since 2026-12-01 while `deepseek` passed 23 of 27, and the
+  escalation only fires on a transport error, so a `free` run that answers with broken code
+  is never escalated.
 - **`openrouter` ($0 `:free`, rate-limited):** two jobs. (1) **free-remote fallback** when
   OmniRoute is dry, preferred over `nvidia` so nvidia's finite credits stay in reserve.
   (2) the **pin lever**: a specific fast/quality free model, one not on the nvidia account, or
@@ -55,15 +60,14 @@ unused. Name a backend only for the specific jobs below:
   when openrouter's free models are too weak but you still want it free. Second to openrouter
   for ordinary free work because the credits are exhaustible. `--list-models` first, the
   catalog churns.
-- **`deepseek` (cheap, fast, reliable, ~Sonnet-class):** default for **substantial
-  well-specified work** (a whole module, a real refactor, a non-trivial first draft) and for
-  **reviews**. Go straight here, do not burn time on weak/slow free models, when the logic is
-  real or the result must be dependable.
+- **`deepseek` (cheap, fast, reliable, ~Sonnet-class):** the default, applied for you, and
+  the tier for **reviews**. Name it explicitly only to pin `--model` or to be sure the run
+  does not start anywhere else.
 - **`kimi` (premium):** only when the user explicitly asks.
 
-One line: mechanical -> `free` -> (dry) `openrouter:free` -> `nvidia`; substantial or
-reliability-critical -> `deepseek`; need a pinned or vision model -> `openrouter --model`
-(`--image` for vision); reviews -> `deepseek`. Confirm any pick with
+One line: default and reviews -> `deepseek`; `free` only when you opt in for mechanical work
+you will verify; pinned or vision model -> `openrouter --model` (`--image` for vision), with
+`nvidia` for a stronger free model than a `:free` id gives. Confirm any pick with
 `delegate <backend> --list-models`; the delegation-pipeline repo's `MODELS.md` has the
 current shortlist.
 
@@ -87,13 +91,13 @@ advice only: never change the model or effort yourself.
    ```
    ~/.claude/bin/delegate --verify "<test/typecheck cmd>" --commit "<msg>, per brief" "<brief>"
    ```
-   Name no backend: it runs the machine's default tier (`free`, or whatever `default_backend`
-   names in `~/.claude/delegate.config.json`) and falls back to `deepseek` by itself.
+   Name no backend: it runs the machine's default tier (`deepseek`, or whatever
+   `default_backend` names in `~/.claude/delegate.config.json`).
    `--verify` runs after editing; a non-zero exit prints output and exits 2 without
    committing. **Exit 3 means the worker edited nothing**, so verify was not run at all:
    that is a brief it could not act on, not a test failure. `--commit` fires only on green.
    On Windows `--verify` runs through `cmd.exe`, so pass one command, not a `&&` / `;` chain.
-   Allow minutes: the free tier is slow and it is the default.
+   Allow minutes if you opted into `free`: that tier is slow. `deepseek` is usually seconds.
 3. **On red** (exit 2, no commit): read the printed output and either re-delegate with the
    failure folded in as a sharper spec, or escalate that task to a Tier A subagent.
 4. **Review (Tier B):** `git show HEAD > review.diff`, then

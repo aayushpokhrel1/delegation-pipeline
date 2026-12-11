@@ -13,11 +13,14 @@ Work to orchestrate: `$ARGUMENTS`
 ## The model
 
 - **You (orchestrator)** = Claude Opus. The only component that spends Claude tokens.
-- **Tier B** = the delegation pipeline (`~/.claude/bin/delegate`, backends `free` / `deepseek`
-  / `nvidia` / `openrouter`). Zero Claude tokens. **Default tier for both implementation and
-  review.** `free` (OmniRoute) is the only local tier and has no spend cap, though it is
-  not unlimited: its pool drains under load. `nvidia` / `deepseek` / `openrouter` are
-  remote (credits, or free-with-daily-limits).
+- **Tier B** = the delegation pipeline (`~/.claude/bin/delegate`, `deepseek` by default, plus
+  `free` / `nvidia` / `openrouter`). Zero Claude tokens. **Default tier for both
+  implementation and review.** `deepseek` is the default backend: cheap, fast and reliable.
+  `free` (OmniRoute) is the only local tier and has no spend cap, though it is not unlimited:
+  its pool drains under load. It is opt-in, because on real work it passed verify 0 times in
+  14 runs since 2026-12-01 while `deepseek` passed 23 of 27, and its escalation to `deepseek`
+  only fires on a transport error, so a `free` run that answers with broken code is never
+  escalated. `nvidia` / `openrouter` are remote (credits, or free-with-daily-limits).
 - **Tier A** = Claude subagents (the Agent tool: `haiku` / `sonnet` / `opus`). Costs Claude
   tokens. Escape hatch only.
 
@@ -37,15 +40,17 @@ Any single axis landing in the "escalate" column sends that task to Tier A. Othe
 ### Tier B backend: let it default
 
 Once a task is Tier B, **do not pick a backend**: run `delegate "<task>"` and let the CLI
-default to `free` and escalate to `deepseek` itself. Measured on `bench/tasks.json`
-(2026-10-01), reviewing a `free` diff costs the same as reviewing a paid one, so `free` is
-the less reliable tier, not the weaker one, and hand-routing by difficulty is what left it
-unused. Name a backend only for the specific jobs below.
+default to `deepseek`, the tier that passes verify on real work. Naming no backend is still
+the right habit, it now means `deepseek` rather than `free`. Name a backend only for the
+specific jobs below.
 
-- **`free` (OmniRoute, $0 local, no spend cap but not unlimited):** the default, applied for
-  you (`--model auto/coding`, or `auto/cheap` for high volume). Slow, and the pool drains
-  under sustained load (`403 insufficient_quota` / `429`), which the spare model ids and the
-  automatic escalation cover.
+- **`free` (OmniRoute, $0 local, no spend cap but not unlimited):** opt-in, for mechanical
+  work you will verify: `delegate free "<task>"`. Slow, and the pool drains under sustained
+  load (`403 insufficient_quota` / `429`), which the spare model ids and the automatic
+  escalation to `deepseek` cover. It is no longer the default because on real work it passed
+  verify 0 times in 14 runs since 2026-12-01 while `deepseek` passed 23 of 27, and the
+  escalation only fires on a transport error, so a `free` run that answers with broken code
+  is never escalated.
 - **`openrouter` ($0 `:free`, rate-limited):** the **free-remote fallback** when OmniRoute is
   dry, preferred over `nvidia` so nvidia's finite credits stay in reserve; and the **pin
   lever** for a specific fast/quality free model, one not on the nvidia account, or a
@@ -54,15 +59,15 @@ unused. Name a backend only for the specific jobs below.
 - **`nvidia` (free trial credits, finite):** a **stronger free model** than a `:free` id when
   those are too weak; used after openrouter because credits are exhaustible. `--list-models`
   first.
-- **`deepseek` (cheap, fast, reliable, ~Sonnet-class):** default for **substantial
-  well-specified work** and **reviews**. Go straight here when the logic is real or the result
-  must be dependable, rather than fighting a weak/slow free model.
+- **`deepseek` (cheap, fast, reliable, ~Sonnet-class):** the default, applied for you, and
+  the tier for **reviews**. Name it explicitly only to pin `--model` or to be sure the run
+  does not start anywhere else.
 - **`kimi` (premium):** only when the user asks.
 
-One line: mechanical -> `free` -> (dry) `openrouter:free` -> `nvidia`; substantial or
-reliability-critical -> `deepseek`; pinned/vision model -> `openrouter --model` (`--image` for
-vision); reviews -> `deepseek`. Confirm any pick with `delegate <backend> --list-models`;
-`MODELS.md` has the current shortlist.
+One line: default and reviews -> `deepseek`; `free` only when you opt in for mechanical work
+you will verify; pinned or vision model -> `openrouter --model` (`--image` for vision), with
+`nvidia` for a stronger free model than a `:free` id gives. Confirm any pick with
+`delegate <backend> --list-models`; `MODELS.md` has the current shortlist.
 
 **Cost gate (your call).** Delegation is not free of *your* tokens: the brief, the review,
 and any re-run all cost Claude tokens. Before routing a task to Tier B, weigh that overhead
@@ -84,9 +89,9 @@ advice only: never change the model or effort yourself.
    yourself, cheaply. Save it to `brief.md` (or a per-task file) so the review step can cite it.
 2. **Check the tree.** `git status --short`. If there are unrelated uncommitted changes, note
    them so the worker's diff stays attributable (offer to stash, do not stash without asking).
-3. **Run it.** Name no backend: the CLI runs the machine's default tier (`free`, or whatever
-   `default_backend` is set to in `~/.claude/delegate.config.json`) and falls back to
-   `deepseek` by itself, so there is no tier to route. Hand off with verify + commit so you get back a
+3. **Run it.** Name no backend: the CLI runs the machine's default tier (`deepseek`, or
+   whatever `default_backend` is set to in `~/.claude/delegate.config.json`), so there is no
+   tier to route. Hand off with verify + commit so you get back a
    tested, committed result:
    ```bash
    ~/.claude/bin/delegate \
@@ -94,10 +99,9 @@ advice only: never change the model or effort yourself.
      --commit "<clear message>, per brief" \
      "<the full brief>"
    ```
-   The free tier is slow and it is now the default, so give every delegation a long
-   foreground timeout (up to ~600000ms)
-   so it finishes in the foreground. On Windows, `--verify` runs through `cmd.exe`: pass one
-   command, not a bash `&&` / `;` chain.
+   Allow minutes if you opted into `free`: that tier is slow. `deepseek` is usually seconds.
+   On Windows, `--verify` runs through `cmd.exe`: pass one command, not a bash `&&` / `;`
+   chain.
 4. **On red.** A failed verify exits 2 and commits nothing, printing the command output. Read
    that output and either **re-delegate** with the failure folded in as a sharper spec, or
    **escalate** that task to a Tier A subagent (it hit the iteration-depth axis).

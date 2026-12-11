@@ -1,6 +1,6 @@
 ---
-description: "Hand a task to a free/cheap worker (defaults to free, escalates to deepseek on failure), then review its diff"
-argument-hint: "[free|nvidia|openrouter|deepseek|kimi (optional, defaults to free)] <task description>"
+description: "Hand a task to a cheap worker (defaults to deepseek; free is opt-in and escalates to deepseek on failure), then review its diff"
+argument-hint: "[deepseek|free|nvidia|openrouter|kimi (optional, defaults to deepseek)] <task description>"
 allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git stash:*), Read, Edit
 ---
 
@@ -16,13 +16,17 @@ thing as the task and **you choose the backend and model yourself** based on the
 
 **Do not hand-route by difficulty** (the gate is a tight, verifiable spec, not low
 difficulty):
-- **Backend: omit it.** The CLI runs the machine's default tier (`free` ($0), or whatever
-  `default_backend` names in `~/.claude/delegate.config.json`), tries that tier's spare model ids
-  if one is dead, then escalates once to `deepseek` if `free` cannot be reached, which is measured to cost the same to review as a paid
-  worker's diff. Name a backend only for a reason: `deepseek` when the task must not be
-  retried from scratch or when pinning `--model` (pinning disables escalation);
-  `openrouter` to **pin** a specific fast `:free` or vision model (`:free` ids are
-  rate-limited, ~50 req/day at $0); `nvidia` for a stronger free model than a `:free` id
+- **Backend: omit it.** The CLI runs the machine's default tier (`deepseek`, or whatever
+  `default_backend` names in `~/.claude/delegate.config.json`), tries that tier's spare model
+  ids if one is dead, and escalates once to `deepseek` if `free` cannot be reached. Naming no
+  backend is still the right habit, it now means `deepseek`. Name a backend only for a
+  reason: `free` when you want $0 mechanical work you will verify (it is opt-in, and it is no
+  longer the default because on real work it passed verify 0 times in 14 runs since
+  2026-12-01 while `deepseek` passed 23 of 27, and its escalation only fires on a transport
+  error, so a `free` run that answers with broken code is never escalated); `deepseek` when
+  the task must not be retried from scratch or when pinning `--model` (pinning disables
+  escalation); `openrouter` to **pin** a specific fast `:free` or vision model (`:free` ids
+  are rate-limited, ~50 req/day at $0); `nvidia` for a stronger free model than a `:free` id
   gives; `kimi` only if the user asked.
 - **Model (mainly for `nvidia` / `openrouter`):** pass `--model <id>` matched to the task.
   Read `MODELS.md` in this repo for the task->model shortlist, and run
@@ -52,11 +56,12 @@ Follow this protocol:
    ~/.claude/bin/delegate [backend] [--model <id>] "<your expanded self-contained instruction>"
    ```
    Its step logs go to stderr and its summary to stdout. A `free` worker can run for
-   minutes (the free model is the slow part), so give the run a long foreground timeout
-   (up to ~600000ms / 10min on the Bash tool) so it completes in the foreground and you get
-   the summary directly. If it still gets detached to the background at a shorter default,
-   the worker keeps running and its writes land normally, but confirm the run actually
-   finished before reviewing, or you may read a half-applied tree.
+   minutes (the free model is the slow part), so when you opt into it give the run a long
+   foreground timeout (up to ~600000ms / 10min on the Bash tool) so it completes in the
+   foreground and you get the summary directly. `deepseek` is usually seconds. If a run still
+   gets detached to the background at a shorter default, the worker keeps running and its
+   writes land normally, but confirm the run actually finished before reviewing, or you may
+   read a half-applied tree.
 4. **Review.** Run `git diff` and actually read the changes. The worker cannot run shell,
    tests, or git, so verify correctness yourself. Fix small issues inline with Edit;
    re-delegate with a sharper spec if it drifted badly.
