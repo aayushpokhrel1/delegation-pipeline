@@ -109,13 +109,16 @@ DEFAULT_CONFIG = {
     "request_timeout": 180,
 }
 
-# Backend used when the caller names none. `free` costs nothing and, measured over
-# bench/tasks.json, reviewing its diff costs the same as reviewing a paid worker's.
-# Its one weakness is finishing: the OmniRoute pool drains under sustained load
-# (2026-10-01: 5 of 9 tasks back-to-back, the other 4 all passing when retried alone).
-# So the default is free and the chain below carries the failures, rather than the
-# caller having to guess which tier a task deserves.
-DEFAULT_BACKEND = "free"
+# Backend used when the caller names none. It was `free` until 2026-12-11, on the
+# strength of bench/tasks.json (8 of 9 tiny single-file fixtures passing). The real
+# ledger disagreed: since 2026-12-01 free answered 13 of 14 runs and passed verify 0
+# times, against deepseek's 23 passes to 4 failures; all time free passed verify 24%
+# of the time, deepseek 78%. The fallback below cannot catch that, because it fires
+# on transport errors and a free run that writes broken code is a "success". Every
+# such run costs the orchestrator a review, a discard and a rerun on Claude tokens,
+# which is the opposite of what this tool is for. So deepseek is the default and
+# free is opt-in (`delegate free "<task>"`), for mechanical work you will verify.
+DEFAULT_BACKEND = "deepseek"
 
 # One hop, deliberately. A chain that re-rolls through every configured backend would
 # turn one dry pool into four slow failures before the caller hears about it.

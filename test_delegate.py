@@ -401,15 +401,17 @@ def test_resolve_positionals_treats_a_lone_argument_as_the_task():
     known = {"free": {}, "deepseek": {}}
     # The regression: `delegate "<task>"` used to die with
     # "Unknown backend '<the whole task text>'".
+    # The default is deepseek (free passed verify 0 of 13 times in 2026-12; see
+    # DEFAULT_BACKEND).
     assert delegate.resolve_positionals("add type hints to utils.py", None, known) == (
-        "free", "add type hints to utils.py")
-    # An explicit backend is still honoured, and so is an explicit paid tier.
+        "deepseek", "add type hints to utils.py")
+    # An explicit backend is still honoured, free included.
     assert delegate.resolve_positionals("free", "do a thing", known) == (
         "free", "do a thing")
     assert delegate.resolve_positionals("deepseek", "do a thing", known) == (
         "deepseek", "do a thing")
     # Nothing at all: default tier, no task (main() then reports the missing task).
-    assert delegate.resolve_positionals(None, None, known) == ("free", None)
+    assert delegate.resolve_positionals(None, None, known) == ("deepseek", None)
     # A bare backend name with no task must NOT become the task.
     assert delegate.resolve_positionals("free", None, known) == ("free", None)
 
@@ -1060,7 +1062,8 @@ def test_a_dead_model_id_retries_the_next_one_in_the_tier():
             raise delegate.BackendError("502 Model is unavailable", edits=0)
         return ("SUMMARY: done", usage)
 
-    code, out = _run_main(["delegate.py", "do it", "--dir", repo], worker, [],
+    # Names `free` explicitly: it is no longer the default, and this checks its spares.
+    code, out = _run_main(["delegate.py", "free", "do it", "--dir", repo], worker, [],
                           cfg=cfg)
     assert code == 0, f"expected the spare model to carry it: {code} {out}"
     assert seen == ["dead", "alive"], seen
