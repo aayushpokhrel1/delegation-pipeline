@@ -21,15 +21,15 @@ orchestrator) review the resulting `git diff` and commit.
 ~/.claude/bin/delegate [backend] "<task>"
 ```
 
-The backend is optional and defaults to `free` ($0), or to whatever you set as
-`default_backend`. When the default cannot be reached, the run escalates once to
-`deepseek` automatically, so you do not have to guess a tier per task. See
-[Backends](#backends).
+The backend is optional and defaults to `deepseek`, or to whatever you set as
+`default_backend`. `free` (the local OmniRoute gateway, $0) is opt-in: name it as
+`delegate free "<task>"`, and if it cannot be reached the run escalates once to
+`deepseek` automatically. See [Backends](#backends).
 
 **New here, or setting this up for someone who is?** Read
 [GETTING-STARTED.md](GETTING-STARTED.md): Windows, from nothing but Claude Code, about ten
-minutes, and $0 if you want it to stay that way. The rest of this README assumes you are
-already running.
+minutes, and $5 of DeepSeek credit if you want it to stay that cheap. The rest of this README
+assumes you are already running.
 
 ![demo](assets/demo.gif)
 
@@ -194,10 +194,10 @@ honest caveats live in [`bench/README.md`](bench/README.md).
 
 | Backend    | Provider              | Cost         | Notes                                    |
 |------------|-----------------------|--------------|------------------------------------------|
-| `free`       | OmniRoute (local)     | $0           | Local gateway. Pin a concrete model, not an `auto/*` alias (see [`MODELS.md`](MODELS.md)) |
+| `free`       | OmniRoute (local)     | $0           | Opt-in, not the default. Local gateway. Pin a concrete model, not an `auto/*` alias (see [`MODELS.md`](MODELS.md)) |
 | `nvidia`     | NVIDIA API Catalog    | free credits | build.nvidia.com; strong models, free tier |
 | `openrouter` | OpenRouter API        | free / cheap | Pin a specific `:free` or vision model; `:free` ids are rate-limited |
-| `deepseek`   | DeepSeek API          | cheap        | Reliable; good default for real work     |
+| `deepseek`   | DeepSeek API          | cheap        | Reliable; the default for real work     |
 | `kimi`       | Kimi / Moonshot API   | premium      | Strongest; use when quality matters      |
 
 All of them are just an OpenAI-compatible base URL + model + key, configured in
@@ -205,23 +205,27 @@ All of them are just an OpenAI-compatible base URL + model + key, configured in
 
 ### Default tier and escalation
 
-Naming no backend gets you `free`. If `free` fails before the worker has edited
-anything, the run tries the tier's other model ids and then escalates once to
-`deepseek`, saying so on stderr:
+Naming no backend gets you `deepseek`. `free` is opt-in: `delegate free "<task>"`.
+If `free` fails before the worker has edited anything, the run tries the tier's other
+model ids and then escalates once to `deepseek`, saying so on stderr:
 
 ```
 delegate: free failed with no edits made, escalating to deepseek: ...
 ```
 
-Why it works this way, measured on `bench/tasks.json` on 2026-10-01: reviewing a
-`free` worker's diff costs the same as reviewing a paid one (85.4% vs 85.6% median
-savings), so `free` is not the lower-quality tier, only the less reliable one. It
-completed 5 of 9 tasks run back-to-back; of the 4 that failed, 3 passed when retried
-alone and the 4th never reached a model at all (a gateway 502 after its retries), so
-8 of 9 are confirmed and none failed on capability. The OmniRoute pool drains under
-sustained load. Defaulting to
-`free` and escalating on failure gets the $0 attempt without the caller having to
-predict which tasks it will finish.
+`free` used to be the default, on the strength of `bench/tasks.json` on 2026-10-01,
+where it completed 8 of 9 tasks. The real ledger disagreed: since 2026-12-01 `free`
+answered 13 of 14 runs and passed verify 0 times, while `deepseek` passed 23 of 27;
+all time `free` passed verify 24% of the time, `deepseek` 78%. The escalation cannot
+catch that, because it fires on transport errors (connection refused, 402, 429, 502)
+and a `free` run that answers but writes broken code counts as a success. The
+orchestrator then pays Claude tokens to review it, discard it and rerun it, which is
+the opposite of what this tool is for. The 2026-10-01 benchmark measured tiny
+single-file fixtures and does not hold for real multi-file briefs. So `free` is now
+opt-in, for mechanical work you will verify, and `deepseek` is the default.
+
+The OmniRoute pool still drains under sustained load, which is why the escalation hop
+stays: a `free` run that cannot reach a model at all still lands on `deepseek`.
 
 A tier can carry spare model ids. A backend's `models` list is tried in order after
 its `model`, which always leads, so `model` still decides what runs first and `models`
@@ -301,10 +305,10 @@ unverified publishers, so it ships the commands and skills but not the worker. A
 with the [clone-based install](#clone-based-install), and do not also install the full plugin
 above, or the skills load twice.
 
-The backends still need their own setup, which is the one manual step: the `free` tier wants
-a local OmniRoute gateway running, and the remote tiers want an API key. See
+The backends still need their own setup, which is the one manual step: `deepseek` wants an
+API key, and the optional `free` tier wants a local OmniRoute gateway running. See
 [Keys](#keys) and [Autostart](#autostart), or
-[GETTING-STARTED.md](GETTING-STARTED.md) for the shortest path to a working $0 setup.
+[GETTING-STARTED.md](GETTING-STARTED.md) for the shortest path to a working setup.
 
 ### Clone-based install
 
@@ -374,23 +378,23 @@ at, which is what you want while developing this repo and nothing you need other
 
 ### Keys
 
-**Until a local gateway is running, name your tier as the default.** The built-in default is
-`free`, the local gateway, and the skills tell the orchestrator to delegate without naming a
-backend, so on a machine without that gateway every call dies on an endpoint nothing is
-serving (the full reasoning is at `resolve_positionals()` in `delegate.py`). One line in
-`~/.claude/delegate.config.json`:
+**The built-in default is `deepseek`, so set its key and you are done.** The skills tell the
+orchestrator to delegate without naming a backend, and that now means `deepseek`. If you
+would rather default to a different tier, name it in `~/.claude/delegate.config.json`:
 
 ```json
 { "default_backend": "deepseek" }
 ```
 
-Any configured backend name works, and an explicitly named backend still wins over it. Drop
-the line once the gateway is up: `free` + `deepseek`, with its automatic escalation, is the
-setup this is designed around.
+Any configured backend name works, and an explicitly named backend still wins over it. The
+line is only needed when the tier you want is not `deepseek` (the full reasoning is at
+`resolve_positionals()` in `delegate.py`). `free` is opt-in: `delegate free "<task>"`, with
+its automatic escalation to `deepseek` on a transport error.
 
-- **free**: needs a local OmniRoute gateway *and*, on current OmniRoute (3.8.50+), an API
-  key. Set up autostart (below) so the gateway is always there, then create a key at
-  `http://localhost:20128/dashboard/api-manager` and put it in `delegate.config.json`:
+- **free**: opt-in, and needs a local OmniRoute gateway *and*, on current OmniRoute
+  (3.8.50+), an API key. Set up autostart (below) so the gateway is always there, then create
+  a key at `http://localhost:20128/dashboard/api-manager` and put it in
+  `delegate.config.json`:
   ```json
   "free": { "base_url": "http://localhost:20128/v1", "api_key": "...", "model": "mistral/codestral-latest" }
   ```
@@ -399,7 +403,10 @@ setup this is designed around.
   claim the local gateway is keyless. It is not: `/v1/*` always requires a Bearer key, and
   Settings > Security states that authorization model with no toggle to turn it off. Without a
   key `delegate` sends no `Authorization` header at all and every call fails
-  `401 invalid_api_key`, which looks exactly like "OmniRoute is down".
+  `401 invalid_api_key`, which looks exactly like "OmniRoute is down". It is no longer the
+  default because it passed verify 0 of 14 runs since 2026-12-01 while `deepseek` passed 23
+  of 27, and the escalation only fires on transport errors, so a `free` run that answers with
+  broken code is never escalated. Reach for it for mechanical work you will verify.
 - **deepseek / kimi**: set env vars, or paste the key into `delegate.config.json`
   (that file is git-ignored):
   ```bash
@@ -616,12 +623,13 @@ on its own), Claude sizes up the task and chooses **both the backend and the mod
 using `--list-models` to see the live catalog and [`MODELS.md`](MODELS.md) as the shortlist.
 Two flavors of choice:
 
-Normally there is nothing to pick: `delegate "<task>"` takes `free`, walks its `models`
-list, then escalates. Pin a model only for a capability you have a reason to want
-(vision, a bigger model), and note that every backend needs a **concrete, tool-calling**
-model id, `free` included. OmniRoute's `auto/*` routes are not the safe choice they look
-like: they rank over a catalog that is mostly dead `oc/*` upstreams, and on 2026-10-21
-every coding alias 502'd while pinned ids worked. See [`MODELS.md`](MODELS.md).
+Normally there is nothing to pick: `delegate "<task>"` takes `deepseek`. Name `free` when
+you want the $0 tier for mechanical work you will verify; it walks its `models` list, then
+escalates to `deepseek` on a transport error. Pin a model only for a capability you have a
+reason to want (vision, a bigger model), and note that every backend needs a **concrete,
+tool-calling** model id, `free` included. OmniRoute's `auto/*` routes are not the safe choice
+they look like: they rank over a catalog that is mostly dead `oc/*` upstreams, and on
+2026-10-21 every coding alias 502'd while pinned ids worked. See [`MODELS.md`](MODELS.md).
 
 Force one by naming it: `delegate free --model mistral/codestral-2508 "..."` or
 `delegate nvidia --model nvidia/nemotron-3-super-120b-a12b "..."`.
@@ -638,7 +646,7 @@ trigger a delegation without leaving your Claude session:
 
 The command has Claude expand your request into a tight, self-contained spec, run the
 worker, then review the resulting `git diff` and report back. First token is the backend
-(`free` if omitted); the rest is the task.
+(`deepseek` if omitted); the rest is the task.
 
 A `free` worker can take minutes, since the free model is the slow part. Run it with a long
 foreground timeout so it isn't detached to the background mid-run. If your shell or tool
@@ -658,11 +666,12 @@ The orchestrator protocol lives in your global `~/.claude/CLAUDE.md`. In short:
    drifted. Workers never commit.
 4. You run tests and commit, after review.
 
-Route by complexity, the gate is a tight verifiable spec, not low difficulty: `free` for
-trivial/mechanical work (boilerplate, repetitive edits, docstrings, stubs); `deepseek`
-(roughly Sonnet-class) for substantial well-specified work (a whole module, a real refactor,
-a non-trivial first draft), do not cap delegation at boilerplate. Keep design, tricky
-debugging, security-sensitive code, deep-context work, and one-liners in the Claude session.
+Route by complexity, the gate is a tight verifiable spec, not low difficulty: `deepseek`
+(roughly Sonnet-class) for everything from substantial well-specified work (a whole module, a
+real refactor, a non-trivial first draft) down to boilerplate, do not cap delegation at
+boilerplate; `free` only when you opt in for mechanical work (repetitive edits, docstrings,
+stubs) that you will verify. Keep design, tricky debugging, security-sensitive code,
+deep-context work, and one-liners in the Claude session.
 
 ### Proactive delegation (no `/delegate` needed)
 
@@ -685,11 +694,12 @@ this to that device's `~/.claude/CLAUDE.md`:
 Use `~/.claude/bin/delegate <backend> [--model <id>] "<task>"` to offload work.
 Delegate proactively (no /delegate needed): announce the backend/model in one line, run
 the worker, then review the git diff. Route by COMPLEXITY (the gate is a tight verifiable
-spec, not low difficulty): `free` for trivial/mechanical work; `deepseek` (roughly
-Sonnet-class) for substantial well-specified work like a whole module or a real refactor,
-do not cap it at boilerplate; `nvidia` when free is dry (tool-calling models only, see
-MODELS.md). Keep design, tricky debugging, security-sensitive code, deep-context work, and
-one-liners in-session. Stop if told "don't delegate this".
+spec, not low difficulty): `deepseek` (roughly Sonnet-class) for substantial well-specified
+work like a whole module or a real refactor, and for boilerplate too, do not cap it at
+boilerplate; `free` only when you opt in for mechanical work you will verify; `nvidia` for a
+pinned or vision model (tool-calling models only, see MODELS.md). Keep design, tricky
+debugging, security-sensitive code, deep-context work, and one-liners in-session. Stop if
+told "don't delegate this".
 ```
 
 (The full version is in this repo's git history / the author's own CLAUDE.md.)
@@ -719,7 +729,7 @@ Tier A; otherwise it stays on Tier B.
 
 | Axis | Tier B (default, no Claude tokens) | Tier A (escalate, costs tokens) |
 |------|------------------------------------|---------------------------------|
-| **Complexity** | anything specifiable -> `delegate` (defaults to `free`, escalates to `deepseek` on failure); force the paid tier with `delegate deepseek` when a task must not be retried | needs broad codebase judgment -> subagent `sonnet` / `opus` |
+| **Complexity** | anything specifiable -> `delegate` (defaults to `deepseek`; `delegate free` opts into the $0 tier for mechanical work you will verify, escalating to `deepseek` on a transport error) | needs broad codebase judgment -> subagent `sonnet` / `opus` |
 | **Iteration depth** | verifiable in ~one shot (orchestrator runs verify once, commits) | long autonomous run-fail-edit loop, or needs a live service / Docker / the app running |
 | **Sensitivity** | ordinary code | security-sensitive, or full-context debugging (Tier A, or the orchestrator itself) |
 
@@ -783,7 +793,7 @@ says `NO EDITS MADE` and exits 3, so "did nothing" is distinguishable from "did 
 Treat it as a brief the worker could not act on, or a change that was already present.
 
 ```bash
-# mechanical, free tier, verified and committed in one shot
+# mechanical, free tier (opt-in), verified and committed in one shot
 ~/.claude/bin/delegate free \
   --verify "python -m pytest tests/test_utils.py -q" \
   --commit "test: cover utils edge cases" \
