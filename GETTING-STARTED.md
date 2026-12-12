@@ -92,8 +92,9 @@ That is the whole configuration. Endpoints, models and timeouts already have def
 file only overrides what you name. It lives outside any repository and is never committed.
 
 `default_backend` is the line that matters: Claude is told to delegate *without* naming a
-backend, and the built-in default is the local gateway from step 6 that you have not
-installed. This line points the default at what you actually have.
+backend, and this line points the default at what you actually have. It matches the built-in
+default, so it is a reminder rather than a change; keep it, and the no-backend form keeps
+aiming at `deepseek` even if a later edit to the file moves something else.
 
 Or just ask Claude Code:
 
@@ -138,20 +139,18 @@ you run on your own machine that fans out across many providers' free tiers. `op
 `openrouter/something`. They are not the same backend and they are set up completely
 differently.
 
-**`free` plus `deepseek` is the setup this tool is designed around**, and it is worth
-reaching once you are delegating a lot. `free` becomes the default and costs nothing, and
-when it is dry or slow the run **escalates to deepseek by itself**, so you get $0 for the
-bulk of the work and reliability when it matters. That escalation is built in: it needs no
-configuration beyond having both tiers.
-
-It is a real setup, which is why it is step 6 and not step 3. You need Node, then
+**`deepseek` alone is the recommended setup.** `free` is an optional extra for people who
+want $0 mechanical edits and will check every diff: name it with `delegate free "<task>"`.
+It used to be the default, but on real work it passed verify 0 times in 14 runs in
+December 2026 while deepseek passed 23 of 27, and its escalation to deepseek only fires when
+the gateway cannot be reached, not when it answers with broken code.
+It is a real setup, which is why it is optional and comes last. You need Node, then
 `npm i -g omniroute`, a key the gateway issues to itself, ideally some free-tier provider
 keys (Groq, Cerebras, Gemini) added in its dashboard, and a scheduled task to keep it
 running. The [README](README.md#autostart) has all of it, including the Windows autostart
 script.
 
-Once it is up, delete the `default_backend` line and `free` becomes the default again, with
-deepseek behind it.
+Once it is up, `delegate free "<task>"` uses it, and deepseek stays the default.
 
 If you would rather not spend the $5 at all, **openrouter** is the $0 alternative with no
 local setup: one key from <https://openrouter.ai/keys>, `"default_backend": "openrouter"`.
