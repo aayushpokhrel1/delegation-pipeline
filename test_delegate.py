@@ -129,6 +129,22 @@ def test_summarize_ledger_totals():
     assert s["worker_usd"] == 150 / 1e6 * delegate.WORKER_PRICE_PER_MTOK["deepseek"]
 
 
+def test_attempt_entry_records_repo_path():
+    """The ledger keeps the full repo path, not just the basename: two checkouts of
+    the same repo name are otherwise indistinguishable when history is joined."""
+    import time
+
+    class _Err:
+        usage = {}
+        edits = 0
+
+        def __str__(self):
+            return "boom"
+
+    row = delegate._attempt_entry("free", {"model": "m"}, _Err(), time.monotonic())
+    assert row["repo_path"] == delegate.ROOT, row
+
+
 def test_summarize_ledger_empty():
     s = delegate.summarize_ledger([])
     assert s["runs"] == 0
@@ -245,6 +261,29 @@ def test_write_snapshot_strips_repo_names():
     # Oldest ts first, even though the rows were passed out of order.
     assert [row["ts"] for row in parsed] == [
         "2026-09-01T10:00:00Z", "2026-09-15T10:00:00Z", "2026-09-27T10:00:00Z"]
+
+
+def test_write_snapshot_strips_repo_path():
+    d = tempfile.mkdtemp()
+    os.mkdir(os.path.join(d, "bench"))
+    path = os.path.join(d, "bench", "ledger-snapshot.jsonl")
+    rows = [
+        {"ts": "2026-09-15T10:00:00Z", "backend": "free", "model": "auto/coding",
+         "repo": "private-repo-two", "repo_path": "/home/someone/private-repo-two",
+         "prompt": 200, "completion": 100, "total": 300, "calls": 3},
+        {"ts": "2026-09-01T10:00:00Z", "backend": "deepseek", "model": "deepseek-chat",
+         "repo": "private-repo-one", "repo_path": "/home/someone/private-repo-one",
+         "prompt": 100, "completion": 50, "total": 150, "calls": 2},
+    ]
+    assert delegate.write_snapshot(rows, path) == 2
+    with open(path, "r", encoding="utf-8") as f:
+        text = f.read()
+    assert "repo_path" not in text, text
+    for row in rows:
+        assert row["repo_path"] not in text, text
+    parsed = [json.loads(line) for line in text.splitlines()]
+    for row in parsed:
+        assert "repo_path" not in row, row
 
 
 def test_write_snapshot_skips_missing_dir():

@@ -61,6 +61,10 @@ description able to cause an outbound request, do not delegate untrusted task te
 | `nvidia` | `integrate.api.nvidia.com` | NVIDIA |
 | `openrouter` | `openrouter.ai` | OpenRouter, which forwards to the model's provider |
 
+`delegate advise` is the one command that reads more than the repo: it reads Claude Code
+transcripts under `~/.claude/projects` and the local ledger, on this machine only, and sends
+nothing anywhere.
+
 **Credentials.** API keys are read from the environment variables named in your config
 (`DEEPSEEK_API_KEY` and friends), or from `api_key` in `~/.claude/delegate.config.json` if you
 put one there. Each key is sent only to the provider it belongs to, as that provider's
@@ -97,22 +101,22 @@ on your instructions.
 
 ### Measured impact
 
-_Generated 2026-11-23 from 185 delegated runs across 10 repos._
+_Generated 2026-12-07 from 250 delegated runs across 21 repos._
 
 | Metric | Value |
 | --- | --- |
-| Runs delegated | 185 |
-| Tokens offloaded to workers | 96,499,292 (measured) |
-| Worker API calls | 3,035 |
-| Paid on the worker tier | $26.70 |
-| Claude tokens avoided | ~82,603,394 (estimated) |
-| Opus-equivalent value | ~$1239.05 |
+| Runs delegated | 250 |
+| Tokens offloaded to workers | 154,173,381 (measured) |
+| Worker API calls | 4,420 |
+| Paid on the worker tier | $42.25 |
+| Claude tokens avoided | ~131,972,414 (estimated) |
+| Opus-equivalent value | ~$1979.59 |
 
 By backend:
 
 ```
-deepseek    ████████████████████   99%   95,374,662 tokens
-free        ░░░░░░░░░░░░░░░░░░░░    1%   1,118,957 tokens
+deepseek    ████████████████████   98%   150,888,479 tokens
+free        ░░░░░░░░░░░░░░░░░░░░    2%   3,279,229 tokens
 openrouter  ░░░░░░░░░░░░░░░░░░░░    0%   5,673 tokens
 ```
 
@@ -121,7 +125,8 @@ By month:
 ```
 2026-09  ██████░░░░░░░░░░░░░░   20,873,682 tokens
 2026-10  ████████████████████   64,402,445 tokens
-2026-11  ███░░░░░░░░░░░░░░░░░   11,223,165 tokens
+2026-11  ███████░░░░░░░░░░░░░   21,505,322 tokens
+2026-12  ███████████████░░░░░   47,391,932 tokens
 ```
 
 Offloaded tokens and worker calls are measured from each backend's own usage
@@ -586,6 +591,22 @@ reports a single repo instead of the real count. Every token figure matches to t
 from the ledger. It never includes repository names, only a count of how many repos are
 involved, so the block is safe to publish. A weekly scheduled task can keep it current:
 `scripts/install-stats-task.ps1` registers it on Windows.
+
+### Advise: which orchestrator setting a task needs
+
+`delegate advise --task "update the README"` prints one line: the model and effort this
+project's phase and that task call for, what the session runs now, and the evidence behind it
+(how many past sessions ran that setting, their median weighted tokens, their rework rate).
+`delegate advise --report` prints a table per project and phase: sessions, the model and
+effort each used, input, output, cache write and cache read kept as separate columns plus one
+weighted estimate, and the rework rate. Phases come from a `## Phase` line in the project's
+CLAUDE.md, `building (since 2026-11-20): note`, with the words
+`idea spec building testing shipped parked`. The ladder is configurable under `"advisor"` in
+`delegate.config.json`. It is advise only: it runs no model and sends nothing anywhere.
+
+The plugin install adds a hook that shows the advice once per session, at the first prompt,
+and only when it differs from what the session runs. A CLI-only install runs
+`delegate advise` by hand.
 
 ### Letting Claude pick the model
 
