@@ -45,12 +45,12 @@ means a stale line in it is visible in a diff; prune it as you go rather than ap
    learning. This is the part that gets forgotten, and it is the part that compounds.
 2. **Every doc in this repo**, not only the one already open.
 
-**Vault writes go through WSL, and note content must never appear on the command line.** The Bash
-tool re-quotes the wrapper, so backticks and apostrophes inside a note get executed or break the
-command. Write the note to a file first, then pass only literal paths:
+**Note content must never appear on the command line.** The Bash tool re-quotes a wrapper, so
+backticks and apostrophes inside a note get executed or break the command. Write the note to a
+file first, then append it with the installed tool, which takes paths only and needs no WSL:
 
 ```
-wsl -d Ubuntu -- bash -lc 'cat /mnt/c/<tmp>/note.md >> /mnt/c/Users/aayus/Documents/Knowledge-Vault/Projects/Delegation-Pipeline/index.md'
+python ~/.claude/bin/vault-note.py Delegation-Pipeline <tmp>/note.md
 ```
 
 **Updating docs means making them TRUE, not just appending what shipped.** Correct or strike a

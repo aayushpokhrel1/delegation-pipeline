@@ -1,8 +1,8 @@
 # Choosing a model (orchestrator cheat-sheet)
 
 **Read this only when you have a reason to pin a model.** The backend is no longer the
-orchestrator's choice: `delegate "<task>"` defaults to `free` and escalates to `deepseek` on
-failure, and each backend has a default model, so the normal path needs nothing from this
+orchestrator's choice: `delegate "<task>"` defaults to `deepseek` (`free` is opt-in and escalates
+to `deepseek` on a transport error), and each backend has a default model, so the normal path needs nothing from this
 file. Naming `--model` also *disables* the escalation, since a model id belongs to one
 backend. Pin one for a specific capability (vision, a stronger free model, forcing a no-cost
 route), not as routine practice. For `free` (OmniRoute) a pin means an `auto/*` route; for
@@ -219,7 +219,7 @@ NVIDIA account.
 ## How Opus should decide
 
 **There is no per-task sizing-up to do, and this file used to describe one here.** The CLI
-defaults to `free` and falls back to `deepseek` on its own, so the normal path is
+defaults to `deepseek`, so the normal path is
 `delegate "<task>"` with no backend and no `--model`. Write the tight spec, run the worker,
 review the diff.
 
