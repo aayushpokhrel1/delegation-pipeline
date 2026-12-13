@@ -703,6 +703,13 @@ def _current_label(model: Optional[str], effort: Optional[str]) -> str:
     return "unknown"
 
 
+# Ask first, never write: the user decided the phase line is proposed, not added silently.
+ASK_FOR_PHASE = ("Claude: this repo has no valid `## Phase` line in its root CLAUDE.md. "
+                 "Work out the phase from the repo (handover, recent commits, open work), "
+                 "propose one line to the user as `<word> (since YYYY-MM-DD): <note>` "
+                 "(word one of " + " ".join(PHASES) + "), and add it under the title "
+                 "only after they say yes.")
+
 NO_HISTORY_EVIDENCE = ("not loaded (history too slow for a hook; "
                        "run delegate advise --report)")
 
@@ -724,9 +731,11 @@ def advise_line(repo: str, tasks: List[Optional[str]], model: Optional[str],
     target_effort = target["effort"]
 
     if model is None and effort is not None:
-        if effort == target_effort:
-            return None
-    elif model == target_model and effort == target_effort:
+        matches = effort == target_effort
+    else:
+        matches = model == target_model and effort == target_effort
+    # A missing phase is never silent: the line is how Claude learns to ask for one.
+    if matches and phase is not None:
         return None
 
     if phase is not None:
@@ -767,9 +776,10 @@ def advise_line(repo: str, tasks: List[Optional[str]], model: Optional[str],
         if clause:
             stale = " " + clause
 
-    return "advise: %s %s (now %s). %s%s. Evidence: %s.%s" % (
+    return "advise: %s %s (now %s). %s%s. Evidence: %s.%s%s" % (
         target_model, target_effort, _current_label(model, effort),
-        phase_part, task_part, evidence, stale)
+        phase_part, task_part, evidence, stale,
+        "" if phase is not None else " " + ASK_FOR_PHASE)
 
 
 # --------------------------------------------------------------------------- #

@@ -323,6 +323,14 @@ def test_advise_no_phase_never_fails():
     assert line is not None
     assert "no phase declared" in line, line
     assert "medium" in line, line
+    assert "only after they say yes" in line, line
+
+
+def test_advise_no_phase_speaks_even_when_matching():
+    repo = tempfile.mkdtemp()
+    line = advise.advise_line(repo, [], "claude-opus-5-5", "medium",
+                              advise.advisor_config({}), [], [])
+    assert line is not None and "propose one line" in line, line
 
 
 def test_advise_never_down_for_design():
