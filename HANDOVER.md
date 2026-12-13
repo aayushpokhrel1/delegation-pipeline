@@ -10,7 +10,7 @@ holds what was done, in more detail.
 - `master` is level with `origin/master` at the merge of PR #3, and CI is green on all four
   jobs (Linux and Windows, Python 3.8 and 3.14): `test_delegate.py` 58 checks, `test_advise.py`
   31 checks.
-- Plugin version `0.4.1`, for both the full plugin and `directory-plugin/`. The installed
+- Plugin version `0.4.2`, for both the full plugin and `directory-plugin/`. The installed
   plugin on this machine was refreshed from this checkout; a Claude Code restart applies it.
 - The directory **refused** `0.3.9` (unverified org: no hooks, no `allowed-tools` beyond
   Read/Grep/Glob/LS, no scripts). There is no application for Verified status. The
