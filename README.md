@@ -612,8 +612,9 @@ CLAUDE.md, `building (since 2026-11-20): note`, with the words
 `delegate.config.json`. It is advise only: it runs no model and sends nothing anywhere.
 
 The plugin install adds a hook that shows the advice once per session, at the first prompt,
-and only when it differs from what the session runs. A CLI-only install runs
-`delegate advise` by hand.
+and only when it differs from what the session runs. A repo with no valid `## Phase` line
+always gets the line, and it asks Claude to propose a phase to you and add it only after you
+say yes. A CLI-only install runs `delegate advise` by hand.
 
 ### Letting Claude pick the model
 
