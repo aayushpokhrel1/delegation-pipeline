@@ -10,7 +10,7 @@ The CLI harness can, but only via the caller-provided --verify and --commit flag
 it did to stdout; step logs go to stderr.
 
 Usage:
-    delegate.py "<task>"                      # backend defaults to free, falls back
+    delegate.py "<task>"                      # backend defaults to deepseek
     delegate.py <backend> "<task>"            # name one to pin the tier
     delegate.py "Add docstrings to every function in src/utils.py"
     delegate.py deepseek "Convert callbacks to async/await in api/client.py" --dir .
