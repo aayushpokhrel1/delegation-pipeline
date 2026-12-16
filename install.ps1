@@ -50,7 +50,7 @@ if (-not (Test-Path $Config)) {
 if (-not $env:DOKO_STACK) {
     Write-Host ""
     Write-Host "For the /delegate + /orchestrate commands and skills, install the plugin:"
-    Write-Host "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"
+    Write-Host "  claude plugin marketplace add enamelvault/delegation-pipeline"
     Write-Host "  claude plugin install delegation-pipeline"
 }
 

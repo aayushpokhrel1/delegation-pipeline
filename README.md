@@ -1,12 +1,12 @@
 # Delegation Pipeline
 
-[![CI](https://github.com/aayushpokhrel1/delegation-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/aayushpokhrel1/delegation-pipeline/actions/workflows/ci.yml)
-[![GitHub stars](https://img.shields.io/github/stars/aayushpokhrel1/delegation-pipeline?style=flat&logo=github)](https://github.com/aayushpokhrel1/delegation-pipeline/stargazers)
+[![CI](https://github.com/enamelvault/delegation-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/enamelvault/delegation-pipeline/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/enamelvault/delegation-pipeline?style=flat&logo=github)](https://github.com/enamelvault/delegation-pipeline/stargazers)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-6E56CF.svg)](#install-as-a-claude-code-plugin)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/aayushpokhrel1/delegation-pipeline/pulls)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/enamelvault/delegation-pipeline/pulls)
 [![Orchestrator tokens saved](https://img.shields.io/badge/orchestrator%20tokens-~86%25%20saved-brightgreen.svg)](#proof-it-measurably-cuts-orchestrator-tokens)
 
 Offload token-heavy grunt work from your paid Claude Code session to **free or cheap
@@ -284,7 +284,7 @@ Claude Code plugin, which makes them available in **every** project (and the ski
 model-invokable, so "orchestrate it" works anywhere):
 
 ```
-claude plugin marketplace add aayushpokhrel1/delegation-pipeline
+claude plugin marketplace add enamelvault/delegation-pipeline
 claude plugin install delegation-pipeline
 ```
 

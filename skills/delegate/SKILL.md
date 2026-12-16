@@ -20,7 +20,7 @@ working on a clone, where the launcher points at your checkout instead.
 
 **First run on a fresh machine: a backend needs setting up, and say so before delegating
 rather than after a failure.** Nothing is configured out of the box. Point the user at
-[GETTING-STARTED.md](https://github.com/aayushpokhrel1/delegation-pipeline/blob/master/GETTING-STARTED.md)
+[GETTING-STARTED.md](https://github.com/enamelvault/delegation-pipeline/blob/master/GETTING-STARTED.md)
 and recommend in this order:
 
 - **`deepseek` alone is the recommended setup**, and what to describe as the destination:
@@ -45,7 +45,7 @@ Until `deepseek` has a key, add `"default_backend": "<name>"` to
 `~/.claude/delegate.config.json` so the no-backend form below aims at the tier they actually
 have, instead of spending three connection failures on an absent local gateway. Once
 `deepseek` is set up, drop that line: `deepseek` is the built-in default.
-See the [README](https://github.com/aayushpokhrel1/delegation-pipeline) for backends and keys.
+See the [README](https://github.com/enamelvault/delegation-pipeline) for backends and keys.
 
 ## When to use
 

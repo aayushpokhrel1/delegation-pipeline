@@ -111,4 +111,4 @@ Changes to this policy are made in this file, in a public repository, with full 
 ## Contact
 
 Open an issue at
-<https://github.com/aayushpokhrel1/delegation-pipeline/issues>.
+<https://github.com/enamelvault/delegation-pipeline/issues>.

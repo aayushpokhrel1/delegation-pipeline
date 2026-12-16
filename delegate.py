@@ -98,7 +98,7 @@ DEFAULT_CONFIG = {
             "model": "nvidia/nemotron-3.5-lightning:free",
             # Optional leaderboard attribution; OpenRouter reads these if present.
             "extra_headers": {
-                "HTTP-Referer": "https://github.com/aayushpokhrel1/delegation-pipeline",
+                "HTTP-Referer": "https://github.com/enamelvault/delegation-pipeline",
                 "X-Title": "delegation-pipeline",
             },
         },
@@ -1137,7 +1137,7 @@ def _parse_response(raw):
 
 # Some upstreams (behind Cloudflare) block the default urllib signature with a
 # 1010 "browser_signature_banned" error. Send an explicit, honest User-Agent.
-USER_AGENT = "delegate/1.0 (+https://github.com/aayushpokhrel1/delegation-pipeline)"
+USER_AGENT = "delegate/1.0 (+https://github.com/enamelvault/delegation-pipeline)"
 
 
 def _base_headers(backend):

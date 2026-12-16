@@ -10,15 +10,15 @@
     "automation",
     "openai-compatible"
   ],
-  "repository": "https://github.com/aayushpokhrel1/delegation-pipeline",
+  "repository": "https://github.com/enamelvault/delegation-pipeline",
   "icon": "./.claude-plugin/icon.png",
-  "documentationUrl": "https://github.com/aayushpokhrel1/delegation-pipeline#readme",
-  "supportUrl": "https://github.com/aayushpokhrel1/delegation-pipeline/issues",
-  "privacyPolicyUrl": "https://github.com/aayushpokhrel1/delegation-pipeline/blob/master/PRIVACY.md",
+  "documentationUrl": "https://github.com/enamelvault/delegation-pipeline#readme",
+  "supportUrl": "https://github.com/enamelvault/delegation-pipeline/issues",
+  "privacyPolicyUrl": "https://github.com/enamelvault/delegation-pipeline/blob/master/PRIVACY.md",
   "author": {
     "name": "Aayush Pokhrel",
     "url": "https://github.com/aayushpokhrel1"
   },
-  "homepage": "https://github.com/aayushpokhrel1/delegation-pipeline",
+  "homepage": "https://github.com/enamelvault/delegation-pipeline",
   "license": "Apache-2.0"
 }

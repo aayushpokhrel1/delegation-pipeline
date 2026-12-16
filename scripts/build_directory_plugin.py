@@ -14,7 +14,7 @@ import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO_URL = "https://github.com/aayushpokhrel1/delegation-pipeline"
+REPO_URL = "https://github.com/enamelvault/delegation-pipeline"
 
 # The full plugin's skill says a SessionStart hook writes the launcher. The directory copy
 # has no hook, so that paragraph is swapped. If the source wording changes, this fails loudly

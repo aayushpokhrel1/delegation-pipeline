@@ -46,7 +46,7 @@ fi
 if [ -z "${DOKO_STACK:-}" ]; then
   echo
   echo "For the /delegate + /orchestrate commands and skills, install the plugin:"
-  echo "  claude plugin marketplace add aayushpokhrel1/delegation-pipeline"
+  echo "  claude plugin marketplace add enamelvault/delegation-pipeline"
   echo "  claude plugin install delegation-pipeline"
 fi
 

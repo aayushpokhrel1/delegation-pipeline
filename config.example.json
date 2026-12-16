@@ -30,7 +30,7 @@
       "api_key": "",
       "model": "nvidia/nemotron-3.5-lightning:free",
       "extra_headers": {
-        "HTTP-Referer": "https://github.com/aayushpokhrel1/delegation-pipeline",
+        "HTTP-Referer": "https://github.com/enamelvault/delegation-pipeline",
         "X-Title": "delegation-pipeline"
       }
     }
