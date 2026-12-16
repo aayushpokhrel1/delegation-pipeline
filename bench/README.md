@@ -64,6 +64,15 @@ Requires `pip install pytest` and a usable backend key. Numbers vary run to run 
 0.2). The committed `RESULTS.md` run spans 60.7-89.7% per task with a median of 85.6%; expect
 a similar spread rather than a repeatable figure.
 
+## What the committed run cost
+
+The committed `RESULTS.md` run used `deepseek` for both arms. Across the 9 tasks it spent
+145,314 tokens in total: 64,263 doing every task inline, 9,935 reviewing the worker diffs, and
+71,116 on the workers. All 9 worker arms passed their pytest gate, so no task was left unscored.
+The run does not record the input/output split, so its dollar cost is those token counts at
+DeepSeek's list price on the day you run it, not a figure we can state here. Reproducing it needs
+your own DeepSeek key and spends roughly the same.
+
 ## Checking the task set
 
 ```bash
