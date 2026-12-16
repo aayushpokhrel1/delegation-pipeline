@@ -37,7 +37,7 @@ No Node, no Docker, nothing else.
 In Claude Code:
 
 ```
-/plugin marketplace add aayushpokhrel1/delegation-pipeline
+/plugin marketplace add enamelvault/delegation-pipeline
 ```
 
 ```

@@ -17,7 +17,7 @@ holds what was done, in more detail.
   `directory-plugin/` subfolder (instructions only, generated) was submitted as a new
   submission at `bb2fbfa`, Claude Code only, and is **in review** as of 2026-11-24; the old
   repo-root submission was withdrawn.
-  Installing from the repo (`claude plugin marketplace add aayushpokhrel1/delegation-pipeline`)
+  Installing from the repo (`claude plugin marketplace add enamelvault/delegation-pipeline`)
   does not depend on the directory and works now.
 - `deepseek` is the default backend (shipped default and this machine's
   `~/.claude/delegate.config.json`, backup at `delegate.config.json.bak-before-deepseek-default`).

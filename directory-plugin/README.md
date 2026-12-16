@@ -7,8 +7,8 @@ free or cheap OpenAI-compatible models, then review the diff.
 
 This edition carries the instructions only. The worker CLI is installed separately:
 
-1. Clone https://github.com/aayushpokhrel1/delegation-pipeline
+1. Clone https://github.com/enamelvault/delegation-pipeline
 2. Run `install.sh` (or `install.ps1` on Windows). Needs Python 3.8+.
 
-Setup, backends and what leaves your machine: see the [README](https://github.com/aayushpokhrel1/delegation-pipeline#readme) and
-[PRIVACY.md](https://github.com/aayushpokhrel1/delegation-pipeline/blob/master/PRIVACY.md).
+Setup, backends and what leaves your machine: see the [README](https://github.com/enamelvault/delegation-pipeline#readme) and
+[PRIVACY.md](https://github.com/enamelvault/delegation-pipeline/blob/master/PRIVACY.md).
